@@ -88,7 +88,7 @@ public class User implements Serializable {
         if (this == o) return true;
         if (o == null || getClass() != o.getClass()) return false;
         User user = (User) o;
-        return Objects.equals(id, user.id) || Objects.equals(email, user.email);
+        return Objects.equals(email, user.email);
     }
 
     @Override

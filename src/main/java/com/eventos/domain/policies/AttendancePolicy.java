@@ -2,6 +2,7 @@ package com.eventos.domain.policies;
 
 import com.eventos.domain.model.AttendanceRecord;
 import com.eventos.domain.model.AttendanceStatus;
+import com.eventos.domain.model.AttendanceType;
 import java.io.Serializable;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,4 +24,7 @@ public interface AttendancePolicy extends Serializable {
     AttendanceStatus evaluate(List<AttendanceRecord> records);
 
     AttendanceDecision decideQrMark(List<AttendanceRecord> records, LocalDateTime now);
+
+    /** Um lançamento manual deste tipo muda a situação segundo esta regra? */
+    boolean acceptsManualMark(AttendanceType type);
 }

@@ -82,8 +82,11 @@ public class CertificateServiceImpl implements CertificateUseCase {
         }
         ParticipationSummary summary = summarize(eventId, userId);
         boolean issued = certificateRepository.findByEventAndUser(eventId, userId).isPresent();
-        boolean eligible = issued || event.getCertificateEligibilityPolicy().isEligible(summary);
-        String justification = eligible
+        // Certificado já emitido continua valendo (RN-17); evento cancelado não gera novos.
+        boolean eligible = issued || (!event.isCancelled() && event.getCertificateEligibilityPolicy().isEligible(summary));
+        String justification = !eligible && event.isCancelled()
+                ? "O evento foi cancelado: não há emissão de certificado."
+                : eligible
                 ? (issued ? "Certificado já emitido." : "Você atende ao critério de elegibilidade do evento.")
                 : "Critério não atingido: " + policy + " Você participou de " + summary.getAttendedCount() + "/"
                     + summary.getTotalActivities() + " atividades ("
@@ -190,6 +193,9 @@ public class CertificateServiceImpl implements CertificateUseCase {
                 .findFirst()
                 .orElseThrow(() -> new EntityNotFoundException("Esta atividade não possui essa pessoa vinculada."));
         Event event = findEvent(activity.getEventId());
+        if (event.isCancelled()) {
+            throw new BusinessRuleException("O evento foi cancelado: não há declaração de participação a emitir.");
+        }
         return pdfGeneratorPort.generateSpeakerDeclarationPdf(new SpeakerDeclarationDto(speaker.getName(),
                 speaker.getRoleInActivity(), activity.getTitle(), event.getTitle(), activity.getPeriod().getStart(),
                 activity.getPeriod().getEnd(), activity.getPeriod().getDurationHours(), LocalDate.now()));

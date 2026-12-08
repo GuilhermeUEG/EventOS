@@ -35,4 +35,9 @@ public class ManualOnlyPolicy implements AttendancePolicy {
     public AttendanceDecision decideQrMark(List<AttendanceRecord> records, LocalDateTime now) {
         return AttendanceDecision.rejected("Esta atividade aceita somente validação manual de frequência.");
     }
+
+    @Override
+    public boolean acceptsManualMark(AttendanceType type) {
+        return type == AttendanceType.MANUAL_ENTRY;
+    }
 }

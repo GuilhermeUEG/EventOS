@@ -65,6 +65,11 @@ public class CheckInCheckOutPolicy implements AttendancePolicy {
         return AttendanceDecision.record(AttendanceType.CHECK_OUT);
     }
 
+    @Override
+    public boolean acceptsManualMark(AttendanceType type) {
+        return type != AttendanceType.REVOCATION;
+    }
+
     private AttendanceRecord last(List<AttendanceRecord> records, AttendanceType type) {
         AttendanceRecord found = null;
         for (AttendanceRecord r : records) {

@@ -241,7 +241,7 @@ class AttendanceRulesTest {
         app.eventUseCase.updateEvent(event.getId(), new com.eventos.application.commands.EventUpdate(
                 null, null, null, null, null, null, null, "Pacific/Auckland", null, null));
         AttendanceResult result = app.attendanceUseCase.recordQrAttendance(token(single), enrolled.getId());
-        LocalDateTime inEventZone = LocalDateTime.now(ZoneId.of("Pacific/Auckland"));
+        LocalDateTime inEventZone = LocalDateTime.now(TestApp.ATTENDANCE_CLOCK.withZone(ZoneId.of("Pacific/Auckland")));
         assertTrue(Duration.between(result.record().getTimestamp(), inEventZone).abs().toMinutes() < 2);
     }
 

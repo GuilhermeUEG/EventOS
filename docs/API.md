@@ -46,7 +46,7 @@ A autorização é verificada no servidor em todas as rotas protegidas (RNF-06).
 | `GET /home` | público | Conteúdo da página inicial: `publicEvents`, `upcomingEvents`, até 6 `events` em destaque (os que ainda não terminaram, do mais próximo; depois os passados, do mais recente), até 6 `activities` (próximas da programação) e até 6 `speakers` (cada pessoa uma vez; `photoUrl` é opcional). Só expõe eventos publicamente visíveis (RN-04). |
 | `GET /events/{id}` | público se publicado; inscritos, se encerrado ou cancelado; responsável sempre | Evento com `activities`, `modality`, `modalityName` e `place`. |
 | `POST /events` | ORGANIZER, ADMIN | Cria rascunho. Corpo abaixo. |
-| `PUT /events/{id}` | responsável | Altera título, descrição, `start`, `end`, `maxCapacity`, `activitySelectionEnabled`, `activitySelectionRequired`, `registrationDeadline`, `timeZone`, `modality`, `place` (todos opcionais). O novo período precisa comportar as atividades já cadastradas. |
+| `PUT /events/{id}` | responsável | Altera título, descrição, `start`, `end`, `maxCapacity`, `activitySelectionEnabled`, `activitySelectionRequired`, `registrationDeadline`, `timeZone`, `modality`, `place` (todos opcionais). O novo período precisa comportar as atividades já cadastradas. `activitySelectionEnabled` não muda depois que há inscritos. `enrollmentOpen` nas respostas considera o estado e o prazo. |
 | `PUT /events/{id}/certificate-policy` | responsável | Troca a política de certificado (congela ao encerrar o evento). |
 | `POST /events/{id}/publish` · `/cancel` · `/finish` | responsável | Ciclo de vida. Publicar exige ao menos uma atividade. |
 | `GET /events/{id}/activities?date=&from=&to=&track=&type=&room=&search=` | público se publicado | Programação com **filtros combináveis** (RF-09): data (`yyyy-MM-dd`), início a partir de/até (`HH:mm`), trilha/espaço, tipo, sala e busca livre (título, descrição, sala, trilha, palestrantes). Ordem cronológica. |
@@ -98,8 +98,8 @@ O participante da operação **sempre** vem da sessão; um `userId` enviado no c
 |---|---|---|
 | `POST /registrations` `{eventId, activityIds[]}` | autenticado | Inscreve-se no evento (e nas atividades escolhidas). Valida estado do evento, prazo, capacidade, seleção obrigatória/desabilitada, conflitos e vagas. Tudo-ou-nada: nenhuma vaga fica reservada se algo falhar. `201`. |
 | `POST /registrations/{eventId}/activities/{activityId}` | autenticado | Escolhe uma atividade (conflito → 409). |
-| `DELETE /registrations/{eventId}/activities/{activityId}` | autenticado | Remove a escolha e devolve a vaga. |
-| `POST /registrations/{eventId}/cancel` | autenticado | Cancela dentro do prazo e libera as vagas. |
+| `DELETE /registrations/{eventId}/activities/{activityId}` | autenticado | Remove a escolha e devolve a vaga. Recusado se houver presença registrada na atividade. |
+| `POST /registrations/{eventId}/cancel` | autenticado | Cancela dentro do prazo e libera as vagas. Recusado com presença registrada ou evento encerrado ou cancelado. |
 | `GET /registrations/event/{eventId}` | responsável | Inscrições do evento. |
 | `GET /registrations/user/{userId}` | o próprio ou admin; organizador vê só as dos eventos dele | Inscrições do usuário. Cada uma traz `selectedActivityIds` e `accessibleActivityIds` (o que ela permite frequentar e avaliar, RN-05). |
 | `GET /registrations/agenda/{userId}/{eventId}` | titular ou responsável | Agenda pessoal em ordem cronológica (com data, horário e local). Se o evento não permite escolher atividades, é a programação inteira. |
@@ -109,8 +109,8 @@ O participante da operação **sempre** vem da sessão; um `userId` enviado no c
 | Método e rota | Quem | Descrição |
 |---|---|---|
 | `GET /attendance/qr/generate/{activityId}` | responsável | `{activityId, qrToken, qrImage, validForSeconds}`. `qrImage` é um PNG em *data URI*, gerado localmente. O conteúdo é assinado (HMAC) e não contém dado pessoal (RN-10). |
-| `POST /attendance/qr/scan` `{qrToken}` | autenticado | Registra a presença do participante da sessão. `201` se criou, `200` se a marcação já existia (repetição acidental não duplica). Devolve `{record, alreadyRecorded, status, statusName}`. |
-| `POST /attendance/manual` `{activityId,userId,type,notes}` | responsável | Lançamento manual; `notes` (justificativa) é obrigatório; `type`: `CHECK_IN`, `CHECK_OUT` ou `MANUAL_ENTRY` (padrão). O participante precisa estar inscrito na atividade. |
+| `POST /attendance/qr/scan` `{qrToken}` | autenticado | Registra a presença do participante da sessão. `201` se criou, `200` se a marcação já existia (repetição acidental não duplica). Devolve `{record, alreadyRecorded, status, statusName}`. Só em evento publicado e a partir de 60 minutos antes do início da atividade. |
+| `POST /attendance/manual` `{activityId,userId,type,notes}` | responsável | Lançamento manual; `notes` (justificativa) é obrigatório; `type`: `CHECK_IN`, `CHECK_OUT` ou `MANUAL_ENTRY` (padrão). O participante precisa estar inscrito na atividade. Recusado em rascunho ou evento cancelado, antes da janela da atividade ou com `type` sem efeito na regra; repetir devolve o registro vigente. |
 | `POST /attendance/revoke` `{activityId,userId,notes}` | responsável | **Correção**: invalida as marcações vigentes do participante, sem apagar nada; autor, horário e motivo ficam registrados (RN-12). |
 | `GET /attendance/activity/{activityId}` | responsável | Histórico completo (inclui revogações). |
 | `GET /attendance/activity/{activityId}/overview` | responsável | Situação de cada inscrito na atividade: `PRESENT`, `PARTIAL` ou `ABSENT`. |
@@ -132,7 +132,7 @@ O participante da operação **sempre** vem da sessão; um `userId` enviado no c
 | `GET /reports/enrolled/{eventId}` · `/csv` · `/pdf` | responsável | Inscritos: identificação, situação, totais (confirmadas × canceladas × capacidade) e `activityTotals` por atividade. Com `?activityId=` o relatório é só daquela atividade (404 se não for do evento). |
 | `GET /reports/attendance/{eventId}` · `/csv` · `/pdf` | responsável | Frequência: totais por atividade e a situação calculada **por participante e atividade** (`rows`). |
 | `GET /certificates/eligibility/{eventId}/{userId}` | titular ou responsável | `{eligible, justification, policyDescription, activitiesAttended, totalActivities, hoursAttended, totalHours, alreadyIssued}`. |
-| `POST /certificates/issue/{eventId}/{userId}` | titular ou responsável | Emite o certificado se elegível (idempotente: devolve o já emitido). Inelegível → 400 com a justificativa. |
+| `POST /certificates/issue/{eventId}/{userId}` | titular ou responsável | Emite o certificado se elegível (idempotente: devolve o já emitido). Inelegível → 400 com a justificativa. Evento cancelado não emite novos certificados nem declarações. |
 | `POST /certificates/{id}/send` | titular ou responsável | Envia o PDF ao e-mail cadastrado do titular (RF-34). **Sempre `200`** quando o certificado existe: o resultado é `{id, certificateId, recipient, status, statusName, detail, attemptedAt}` com `status` = `SENT` ou `FAILED`. Falha de entrega (inclusive SMTP não configurado) vem como `FAILED` com o motivo, e o download continua disponível. Um reenvio em até 60 s após um envio bem-sucedido devolve o registro anterior, sem mandar outro e-mail. |
 | `GET /certificates/{id}/deliveries` | titular ou responsável | Histórico de tentativas de envio, da mais recente para a mais antiga. |
 | `GET /certificates/user/{userId}` | o próprio ou admin; organizador vê só os dos eventos dele | Certificados do usuário. |

@@ -2,12 +2,14 @@ package com.eventos.application.services;
 
 import com.eventos.application.ports.input.RegistrationUseCase;
 import com.eventos.application.ports.output.ActivityRepository;
+import com.eventos.application.ports.output.AttendanceRepository;
 import com.eventos.application.ports.output.EventRepository;
 import com.eventos.application.ports.output.RegistrationRepository;
 import com.eventos.application.ports.output.UserRepository;
 import com.eventos.domain.exceptions.BusinessRuleException;
 import com.eventos.domain.exceptions.EntityNotFoundException;
 import com.eventos.domain.model.Activity;
+import com.eventos.domain.model.AttendanceRecord;
 import com.eventos.domain.model.Event;
 import com.eventos.domain.model.Registration;
 import com.eventos.domain.model.RegistrationStatus;
@@ -18,8 +20,10 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Casos de uso de inscrição e agenda. As regras (prazo, capacidade, seleção, conflito) vivem em
@@ -31,11 +35,14 @@ public class RegistrationServiceImpl implements RegistrationUseCase {
     private final EventRepository eventRepository;
     private final ActivityRepository activityRepository;
     private final UserRepository userRepository;
+    private final AttendanceRepository attendanceRepository;
 
     public RegistrationServiceImpl(RegistrationRepository registrationRepository,
                                    EventRepository eventRepository,
                                    ActivityRepository activityRepository,
-                                   UserRepository userRepository) {
+                                   UserRepository userRepository,
+                                   AttendanceRepository attendanceRepository) {
+        this.attendanceRepository = attendanceRepository;
         this.registrationRepository = registrationRepository;
         this.eventRepository = eventRepository;
         this.activityRepository = activityRepository;
@@ -54,7 +61,9 @@ public class RegistrationServiceImpl implements RegistrationUseCase {
         }
 
         Set<Long> requested = activityIds == null ? Set.of() : new LinkedHashSet<>(activityIds);
-        event.assertCanRegister(event.now(), registrationRepository.countConfirmedByEventId(eventId), requested);
+        int confirmed = registrationRepository.countConfirmedByEventId(eventId);
+        event.assertCanRegister(event.now(), confirmed, requested);
+        event.assertIncludedActivitiesHaveRoom(activityRepository.findByEventId(eventId), confirmed);
 
         List<Activity> chosen = new ArrayList<>();
         for (Long actId : requested) {
@@ -117,6 +126,9 @@ public class RegistrationServiceImpl implements RegistrationUseCase {
         if (event.isActivitySelectionRequired() && reg.getSelectedActivityIds().size() <= 1) {
             throw new BusinessRuleException("Este evento exige ao menos uma atividade escolhida; cancele a inscrição se desejar sair.");
         }
+        if (!AttendanceRecord.effective(attendanceRepository.findByActivityAndUser(activityId, userId)).isEmpty()) {
+            throw new BusinessRuleException("Não é possível retirar da agenda uma atividade com presença registrada.");
+        }
         reg.removeActivity(activityId);
         Registration saved = registrationRepository.save(reg);
         activityRepository.findById(activityId)
@@ -131,6 +143,9 @@ public class RegistrationServiceImpl implements RegistrationUseCase {
         event.assertCanCancelRegistration(event.now());
         Registration reg = registrationRepository.findByEventAndUser(eventId, userId)
                 .orElseThrow(() -> new EntityNotFoundException("Inscrição não encontrada."));
+        if (hasAttendance(userId, eventId)) {
+            throw new BusinessRuleException("Não é possível cancelar a inscrição: há presença registrada neste evento.");
+        }
         Set<Long> toRelease = new HashSet<>(reg.getSelectedActivityIds());
         reg.cancel();
         registrationRepository.save(reg);
@@ -168,6 +183,13 @@ public class RegistrationServiceImpl implements RegistrationUseCase {
         List<Activity> list = new ArrayList<>(activityRepository.findByIds(new ArrayList<>(regOpt.get().getSelectedActivityIds())));
         list.sort(Comparator.comparing((Activity a) -> a.getPeriod().getStart()));
         return list;
+    }
+
+    /** Há presença vigente (não revogada) em alguma atividade do evento? */
+    private boolean hasAttendance(Long userId, Long eventId) {
+        Map<Long, List<AttendanceRecord>> byActivity = attendanceRepository.findByUserAndEvent(userId, eventId).stream()
+                .collect(Collectors.groupingBy(AttendanceRecord::getActivityId));
+        return byActivity.values().stream().anyMatch(records -> !AttendanceRecord.effective(records).isEmpty());
     }
 
     /** Reserva uma vaga por atividade que controla inscrição; desfaz tudo se alguma lotou no meio do caminho. */

@@ -53,6 +53,10 @@ public class EventServiceImpl implements EventUseCase {
                 || update.registrationDeadline() != null
                 || update.timeZone() != null;
         if (registrationChanged) {
+            if (update.activitySelectionEnabled() != null) {
+                event.assertSelectionModeCanBecome(update.activitySelectionEnabled(),
+                        registrationRepository.countConfirmedByEventId(eventId));
+            }
             event.configureRegistration(
                     update.activitySelectionEnabled() != null ? update.activitySelectionEnabled() : event.isActivitySelectionEnabled(),
                     update.activitySelectionRequired() != null ? update.activitySelectionRequired() : event.isActivitySelectionRequired(),
@@ -141,6 +145,7 @@ public class EventServiceImpl implements EventUseCase {
         Event event = getEvent(eventId);
         // O agregado valida período, conflito de sala e estado do evento, e vincula a atividade a ele.
         event.addActivity(activity);
+        event.assertCapacityCoversRegistrations(activity, registrationRepository.countConfirmedByEventId(eventId));
         return activityRepository.save(activity);
     }
 
@@ -149,6 +154,7 @@ public class EventServiceImpl implements EventUseCase {
         Activity current = getActivity(activityId);
         Event event = getEvent(current.getEventId());
         event.replaceActivity(revised);
+        event.assertCapacityCoversRegistrations(revised, registrationRepository.countConfirmedByEventId(event.getId()));
         if (!current.getPeriod().equals(revised.getPeriod())) {
             if (!attendanceRepository.findByActivityId(activityId).isEmpty()) {
                 throw new BusinessRuleException("Não é possível mudar o horário de uma atividade com presença já registrada.");

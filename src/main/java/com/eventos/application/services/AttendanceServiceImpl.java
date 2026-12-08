@@ -23,6 +23,7 @@ import com.eventos.domain.model.Event;
 import com.eventos.domain.model.Registration;
 import com.eventos.domain.model.User;
 import com.eventos.domain.policies.AttendanceDecision;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -49,6 +50,7 @@ public class AttendanceServiceImpl implements AttendanceUseCase {
     private final UserRepository userRepository;
     private final SecurityPort securityPort;
     private final QrCodeGeneratorPort qrCodeGenerator;
+    private final Clock clock;
 
     public AttendanceServiceImpl(AttendanceRepository attendanceRepository,
                                  ActivityRepository activityRepository,
@@ -57,6 +59,20 @@ public class AttendanceServiceImpl implements AttendanceUseCase {
                                  UserRepository userRepository,
                                  SecurityPort securityPort,
                                  QrCodeGeneratorPort qrCodeGenerator) {
+        this(attendanceRepository, activityRepository, eventRepository, registrationRepository, userRepository,
+                securityPort, qrCodeGenerator, Clock.systemUTC());
+    }
+
+    /** O relógio é informado para que os testes possam situar a leitura antes ou depois da atividade. */
+    public AttendanceServiceImpl(AttendanceRepository attendanceRepository,
+                                 ActivityRepository activityRepository,
+                                 EventRepository eventRepository,
+                                 RegistrationRepository registrationRepository,
+                                 UserRepository userRepository,
+                                 SecurityPort securityPort,
+                                 QrCodeGeneratorPort qrCodeGenerator,
+                                 Clock clock) {
+        this.clock = clock;
         this.attendanceRepository = attendanceRepository;
         this.activityRepository = activityRepository;
         this.eventRepository = eventRepository;
@@ -69,6 +85,7 @@ public class AttendanceServiceImpl implements AttendanceUseCase {
     @Override
     public QrCodeDto generateQrCode(Long activityId) {
         Activity activity = findActivity(activityId);
+        findEvent(activity).assertAcceptsQrAttendance();
         String token = securityPort.generateQrToken(activity.getId());
         return new QrCodeDto(activity.getId(), token, qrCodeGenerator.generatePng(token, QR_IMAGE_SIZE),
                 securityPort.qrValidity().toSeconds());
@@ -89,12 +106,15 @@ public class AttendanceServiceImpl implements AttendanceUseCase {
         if (registration.isEmpty() || !registration.get().isConfirmed()) {
             throw new BusinessRuleException("Você precisa estar inscrito no evento para registrar frequência nesta atividade.");
         }
-        if (!findEvent(activity).admits(registration.get(), activity)) {
+        Event event = findEvent(activity);
+        event.assertAcceptsQrAttendance();
+        if (!event.admits(registration.get(), activity)) {
             throw new BusinessRuleException("Você precisa estar inscrito nesta atividade para registrar frequência.");
         }
 
         List<AttendanceRecord> existing = attendanceRepository.findByActivityAndUser(activityId, userId);
         LocalDateTime now = eventNow(activity);
+        activity.assertAttendanceOpen(now);
         AttendanceDecision decision = activity.decideQrMark(existing, now);
         switch (decision.getKind()) {
             case REJECTED:
@@ -120,7 +140,21 @@ public class AttendanceServiceImpl implements AttendanceUseCase {
         if (markType == AttendanceType.REVOCATION) {
             throw new ValidationException("Para corrigir uma presença use a operação de revogação.");
         }
+        findEvent(activity).assertAcceptsManualAttendance();
         requireParticipantEnrolled(activity, userId);
+        activity.assertAttendanceOpen(eventNow(activity));
+        if (!activity.getAttendancePolicy().acceptsManualMark(markType)) {
+            throw new BusinessRuleException("A marcação '" + markType.getDescription() + "' não vale para a regra '"
+                    + activity.getAttendancePolicy().getPolicyName() + "' desta atividade.");
+        }
+        // Repetir o mesmo lançamento não cria outro registro: devolve o que já está valendo.
+        Optional<AttendanceRecord> same = AttendanceRecord
+                .effective(attendanceRepository.findByActivityAndUser(activityId, userId)).stream()
+                .filter(r -> r.getType() == markType)
+                .findFirst();
+        if (same.isPresent()) {
+            return same.get();
+        }
         AttendanceRecord record = new AttendanceRecord(null, activityId, userId, eventNow(activity), markType,
                 AttendanceRecord.manualOrigin(organizer.getId()), notes.trim());
         AttendanceRecord saved = attendanceRepository.save(record);
@@ -200,9 +234,7 @@ public class AttendanceServiceImpl implements AttendanceUseCase {
 
     /** Horário atual no fuso do evento da atividade (RN-20). */
     private LocalDateTime eventNow(Activity activity) {
-        return eventRepository.findById(activity.getEventId())
-                .map(Event::now)
-                .orElseGet(LocalDateTime::now);
+        return findEvent(activity).now(clock);
     }
 
     private User requireStaff(Long organizerId) {

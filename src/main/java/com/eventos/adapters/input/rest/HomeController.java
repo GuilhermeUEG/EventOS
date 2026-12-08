@@ -54,7 +54,7 @@ class HomeController {
                 .distinct()
                 .toList();
         return new HomeEventResponse(e.getId(), e.getTitle(), e.getDescription(), ApiMapper.period(e.getPeriod()),
-                e.getStatus().getDescription(), e.isEnrollmentOpen(), e.getRegistrationDeadline(),
+                e.getStatus().getDescription(), e.acceptsRegistrations(e.now()), e.getRegistrationDeadline(),
                 e.getActivities().size(), e.getMaxCapacity(), tracks, !e.getPeriod().getEnd().isBefore(now));
     }
 

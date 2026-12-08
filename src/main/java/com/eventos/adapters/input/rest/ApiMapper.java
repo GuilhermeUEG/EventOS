@@ -80,7 +80,7 @@ final class ApiMapper {
         return new EventResponse(e.getId(), e.getTitle(), e.getDescription(), period(e.getPeriod()),
                 e.getStatus().name(), e.getStatus().getDescription(), e.getOrganizerId(), e.getMaxCapacity(),
                 certificatePolicy(e.getCertificateEligibilityPolicy()), e.isActivitySelectionEnabled(),
-                e.isActivitySelectionRequired(), e.getRegistrationDeadline(), e.getTimeZone(), e.isEnrollmentOpen(),
+                e.isActivitySelectionRequired(), e.getRegistrationDeadline(), e.getTimeZone(), e.acceptsRegistrations(e.now()),
                 activities(e.getActivities()), e.getVenue().modality().name(),
                 e.getVenue().modality().getDescription(), e.getVenue().place());
     }

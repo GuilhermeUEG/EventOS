@@ -14,7 +14,7 @@ usam a **mesma API REST** e o **mesmo banco**.
 |---|---|
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Diagrama hexagonal, pacotes, onde ficam as regras, segurança, banco |
 | [docs/MODELO_DOMINIO.md](docs/MODELO_DOMINIO.md) | Glossário, diagrama de classes, mapa de responsabilidades, invariantes |
-| [docs/DECISOES.md](docs/DECISOES.md) | Decisões D-01 a D-10 (com alternativas), 15 refatorações antes/depois, rastreabilidade ROO-01 a ROO-12, simplificações |
+| [docs/DECISOES.md](docs/DECISOES.md) | Decisões D-01 a D-11 (com alternativas), 20 refatorações antes/depois, rastreabilidade ROO-01 a ROO-12, simplificações |
 | [docs/API.md](docs/API.md) | Todos os endpoints, perfis, corpos e códigos de erro |
 | [DocumentacaoAux.md](DocumentacaoAux.md) | Escolhas de ferramentas (Gradle, por que não há Spring Boot, JDK) |
 
@@ -72,7 +72,7 @@ EVENTOS_ADMIN_EMAIL=admin@exemplo.edu.br EVENTOS_ADMIN_PASSWORD=<senha-forte> \
 ./gradlew test           # .\gradlew.bat test no Windows
 ```
 
-185 testes automatizados (26 classes) sem depender de interface, usando H2 em **memória** (não tocam o banco da aplicação). Relatório HTML em
+195 testes automatizados (27 classes) sem depender de interface, usando H2 em **memória** (não tocam o banco da aplicação). Relatório HTML em
 `build/reports/tests/test/index.html`. O teste que monta a janela Swing é ignorado automaticamente quando não há display.
 
 ## 2. Credenciais de demonstração
@@ -95,8 +95,9 @@ Com `--seed-large`, os 500 participantes são `participante001@carga.demo` … `
 
 **Eventos de vitrine.** Além do simpósio, a demonstração cria a *Feira de Carreiras em Tecnologia* (organizadora: Profa. Juliana Braga) e o *Hackathon Solidário 24h* (organizador: Prof. Joilson Brito). Eles fazem a página inicial e a busca terem mais de um evento e mostram que a plataforma não se restringe a eventos acadêmicos (seção 1.1 da especificação). São criados uma única vez, inclusive em uma base de demonstração já existente.
 
-**Estado do evento de demonstração** ("XV Simpósio de Tecnologia da Informação", começa no dia seguinte às 08:00, inscrições abertas):
-3 atividades — Palestra Magna (check-in único), Workshop (**entrada e saída**) e Sessão Técnica (sem controle de vagas).
+**Estado do evento de demonstração** ("XV Simpósio de Tecnologia da Informação", **em andamento no momento em que a base é criada**,
+inscrições abertas por mais um dia): 3 atividades — Palestra Magna (check-in único) e Workshop (**entrada e saída**), já terminados, e
+Sessão Técnica (sem controle de vagas), acontecendo agora. Para voltar a esse estado, apague os arquivos `eventosdb*` antes de iniciar.
 Guilherme tem presença na palestra e no workshop (**elegível** ao certificado); Murilo e Danielly estão inscritos sem presença
 (**inelegíveis**, para mostrar a justificativa). A palestra tem um questionário (escala, escolha única e comentário).
 
@@ -107,7 +108,8 @@ Abra o painel desktop com o organizador e o site em `http://localhost:7000` em o
 1. **CA-01 — Publicação.** Desktop → *Eventos*: **Novo evento** (rascunho) → *Atividades e Salas*: **Adicionar atividade** com palestrantes (uma sala ocupada no mesmo horário é recusada) → *Eventos*: **Publicar**. (O mesmo fluxo existe no site: *Painel do organizador* → **Novo evento**, cadastrar atividade, **Publicar**.) No site, *Programação* passa a exibir os mesmos dados; antes de publicar o rascunho não aparece para visitantes.
 2. **CA-02 — Inscrição.** No site, *Entrar ou criar conta* (cadastro cria participante) → escolher o evento → inscrever-se nele e em atividades → a confirmação fica em *Minha Agenda*.
 3. **CA-03 — Agenda.** Em *Minha Agenda*, as atividades aparecem em ordem cronológica; tentar escolher outra atividade no mesmo horário mostra o conflito explicado.
-4. **CA-04 — Frequência por QR.** Desktop → *Frequência e QR Code*: escolher a atividade e **Gerar QR Code** (a imagem é gerada localmente; o conteúdo aparece abaixo). No site, o participante inscrito usa *Registrar Presença*, **cola o conteúdo** do QR e vê a situação calculada pela política da atividade. Ler de novo não duplica o registro.
+4. **CA-04 — Frequência por QR.** A presença abre 60 minutos antes do início da atividade: use a **Sessão Técnica** da demonstração
+   (Murilo está inscrito nela) ou uma atividade que esteja começando. Desktop → *Frequência e QR Code*: escolher a atividade e **Gerar QR Code** (a imagem é gerada localmente; o conteúdo aparece abaixo). No site, o participante inscrito usa *Registrar Presença*, **cola o conteúdo** do QR e vê a situação calculada pela política da atividade. Ler de novo não duplica o registro.
 5. **CA-05 — Manual e correção.** Na mesma aba, selecionar o participante e usar **Lançar presença manual…** (justificativa obrigatória); **Revogar presença…** corrige um lançamento errado. **Histórico de registros…** mostra todos os registros, com autor, horário e motivo.
 6. **CA-06 — Avaliação.** No site, Guilherme (presente na palestra) abre a avaliação: o aviso de identificação/anonimato aparece antes do envio. Murilo (sem presença) é impedido e vê o motivo. No desktop, *Avaliações e Métricas*: **Criar questionário…** (construtor) e resultados consolidados.
 7. **CA-07 — Relatórios.** Desktop → *Relatórios e Certificados*: **Ver inscritos** / **Ver frequência** e exportar **Inscritos (CSV/PDF)** e **Frequência (CSV/PDF)** (frequência por participante e atividade); abra o arquivo salvo fora do sistema.
