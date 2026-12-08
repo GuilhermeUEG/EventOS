@@ -37,6 +37,11 @@ public class SingleCheckInPolicy implements AttendancePolicy {
                 .orElseGet(() -> AttendanceDecision.record(AttendanceType.CHECK_IN));
     }
 
+    @Override
+    public boolean acceptsManualMark(AttendanceType type) {
+        return type == AttendanceType.CHECK_IN || type == AttendanceType.MANUAL_ENTRY;
+    }
+
     private Optional<AttendanceRecord> findPresence(List<AttendanceRecord> records) {
         return AttendanceRecord.effective(records).stream()
                 .filter(r -> r.getType() == AttendanceType.CHECK_IN || r.getType() == AttendanceType.MANUAL_ENTRY)

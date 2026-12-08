@@ -3,7 +3,7 @@
 Registro curto exigido pela especificação (seção 11.1, itens 4 e 8; seção 6.1): para cada decisão, o motivo, **uma alternativa
 considerada e descartada** e o efeito em modelagem, integração, testes e execução.
 
-## Decisões D-01 a D-10
+## Decisões D-01 a D-11
 
 ### D-01 — Interface desktop: Java Swing como cliente HTTP
 
@@ -62,7 +62,7 @@ Padrões só aparecem onde há variação ou fronteira real; não há classe cri
 
 ### D-08 — Testes, refatorações e dados de demonstração
 
-- **Estratégia:** 185 testes JUnit 5 (26 classes), sem depender de interface:
+- **Estratégia:** 195 testes JUnit 5 (27 classes), sem depender de interface:
   - **domínio** (sem I/O): regras de `Event`, `Activity`, `Registration`, políticas, questionários, filtros;
   - **casos de uso** com banco H2 real em memória: cenários CA-01 a CA-08, inscrições, frequência, relatórios, certificados;
   - **adaptadores**: JDBC (inclusive concorrência), migrador, segurança e QR (decodificando a imagem gerada);
@@ -84,6 +84,12 @@ Padrões só aparecem onde há variação ou fronteira real; não há classe cri
 - **Decisão:** atividades podem ser editadas e removidas enquanto o evento não está encerrado nem cancelado, com travas: a regra de frequência e o controle de vagas não mudam; a capacidade não fica abaixo das vagas ocupadas; o horário não muda se já houver presença registrada nem se criar conflito na agenda de um inscrito; não se remove atividade escolhida por alguém, com presença registrada, obrigatória no certificado ou a única de um evento publicado. As regras do conjunto ficam em `Event.replaceActivity/removeActivity`; as que dependem de inscrições e presenças, em `EventServiceImpl`.
 - **Alternativa descartada:** permitir qualquer alteração e recalcular depois, ou proibir toda edição. A primeira mudaria em silêncio a situação de quem já participou (RN-17); a segunda obrigaria a cancelar o evento para corrigir um erro de digitação.
 - **Efeito:** o organizador corrige a programação pelo site ou pelo desktop (`PUT`/`DELETE /activities/{id}`), e cada recusa explica o motivo (`ActivityMaintenanceTest`).
+
+### D-11 — Estado e tempo valem também para frequência, vagas e histórico
+
+- **Decisão:** a presença abre 60 minutos antes do início da atividade; evento cancelado não recebe presença nem gera certificado ou declaração (o que já foi emitido permanece); o encerrado aceita correção manual, mas não leitura de QR Code. Presença vigente impede retirar a atividade da agenda ou cancelar a inscrição, e o modo de escolha de atividades não muda depois que há inscritos. Sem escolha de atividades, a atividade com controle de vagas limita as inscrições no evento. As regras ficam em `Event`, `Activity` e nas políticas de frequência (`acceptsManualMark`).
+- **Alternativa descartada:** janela fechada também depois do fim da atividade, que impediria registrar a saída ou corrigir atrasos; e recalcular o histórico a cada mudança de inscrição, que apagaria presenças do relatório (RN-17).
+- **Efeito:** o relatório continua coerente com o que foi registrado; os testes situam o relógio da frequência por parâmetro (`ConsistencyRulesTest`); a base de demonstração passou a ter uma atividade em andamento.
 
 ## Refatorações relevantes do modelo (ROO-12)
 
@@ -115,7 +121,17 @@ foram feitas; o que mudou depois fica registrado aqui.
 | R-14 | O site decidia o acesso pelas atividades **escolhidas**: em evento sem escolha a agenda ficava vazia, sem presença nem avaliação; o inscrito perdia o evento ao ser encerrado | Repetir a regra no JavaScript | O servidor informa `accessibleActivityIds`, calculado por `Event.admits`; inscritos continuam consultando eventos encerrados (`ParticipantViewAndReportApiTest`) |
 | R-15 | Com a edição, o `EventController` passou a cuidar de eventos e de atividades | Manter um só controller | `ActivityController` fica com a programação; nenhuma rota mudou |
 
-Na mesma revisão entraram: local e modalidade do evento (RF-04), o tipo "apresentação de produto" (RF-05), agrupamento
+Uma segunda auditoria, feita depois da entrega, procurou furos de regra em tempo de execução:
+
+| # | Antes (problema) | Alternativa | Depois (efeito) |
+|---|---|---|---|
+| R-16 | A presença sumia do relatório ao retirar a atividade da agenda, cancelar a inscrição ou mudar o modo de escolha | Relatório montado só a partir dos registros | As operações que apagariam o histórico são recusadas (D-11) |
+| R-17 | Evento cancelado aceitava presença e emitia certificado; dava para registrar presença um mês antes | Esconder os botões nas telas | `Event.assertAcceptsQrAttendance/ManualAttendance` e `Activity.assertAttendanceOpen` |
+| R-18 | Sem escolha de atividades, o limite de vagas era ignorado; "inscrições abertas" não olhava o prazo | Reservar vaga em todas as atividades a cada inscrição | `Event.assertIncludedActivitiesHaveRoom` e `acceptsRegistrations` |
+| R-19 | Lançamento manual repetido duplicava; marcação sem efeito na regra era aceita em silêncio | Tratar só na tela do desktop | Repetição devolve o registro vigente; cada `AttendancePolicy` diz que marcação aceita |
+| R-20 | `User.equals` considerava iguais dois usuários sem id e discordava do `hashCode` | Comparar id e e-mail | Igualdade e `hashCode` pelo e-mail, que identifica a conta e não muda (RN-01) |
+
+Na primeira revisão também entraram: local e modalidade do evento (RF-04), o tipo "apresentação de produto" (RF-05), agrupamento
 da programação no site (RF-06) e relatório de inscritos por atividade (RF-29).
 
 ### Nomes citados nas entregas semanais e onde estão hoje
@@ -149,7 +165,7 @@ Refatorações anteriores, já registradas: unificação do domínio (dois model
 | ROO-09 Arquitetura hexagonal | Camadas e dependências conforme `ARQUITETURA.md`, verificadas por teste | `ArchitectureRulesTest` (6 regras) |
 | ROO-10 Padrões de projeto | Strategy, Factory, Ports and Adapters, Domain Service, Value Object, Aggregate Root — com efeito descrito em D-07 | testes das estratégias e das fábricas |
 | ROO-11 Erros do domínio | Hierarquia `DomainException` com mensagens para o usuário; estados inválidos recusados no construtor | `ApiSecurityTest.errorMapping` |
-| ROO-12 Testes e refatoração | 185 testes sem depender de interface; 15 refatorações registradas com antes/depois | `./gradlew test` |
+| ROO-12 Testes e refatoração | 195 testes sem depender de interface; 20 refatorações registradas com antes/depois | `./gradlew test` |
 
 ## Simplificações declaradas (seção 10.1)
 

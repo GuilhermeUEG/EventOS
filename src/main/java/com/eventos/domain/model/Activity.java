@@ -6,8 +6,10 @@ import com.eventos.domain.policies.AttendanceDecision;
 import com.eventos.domain.policies.AttendancePolicy;
 import com.eventos.domain.policies.SingleCheckInPolicy;
 import java.io.Serializable;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -163,6 +165,18 @@ public class Activity implements Serializable {
 
     public AttendanceStatus evaluateAttendance(List<AttendanceRecord> records) {
         return this.attendancePolicy.evaluate(AttendanceRecord.effective(records));
+    }
+
+    /** Antecedência com que a presença pode ser registrada antes do início da atividade. */
+    public static final Duration ATTENDANCE_OPENS_BEFORE = Duration.ofMinutes(60);
+
+    /** Ninguém tem presença em uma atividade que ainda não aconteceu (RF-21, RF-23). */
+    public void assertAttendanceOpen(LocalDateTime now) {
+        LocalDateTime opening = period.getStart().minus(ATTENDANCE_OPENS_BEFORE);
+        if (now.isBefore(opening)) {
+            throw new BusinessRuleException("A presença nesta atividade só pode ser registrada a partir de "
+                    + opening.format(DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")) + ".");
+        }
     }
 
     public AttendanceDecision decideQrMark(List<AttendanceRecord> records, LocalDateTime now) {

@@ -33,6 +33,8 @@ import com.eventos.domain.model.Email;
 import com.eventos.domain.model.User;
 import com.eventos.domain.model.UserRole;
 import io.javalin.Javalin;
+import java.time.Clock;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
@@ -72,8 +74,8 @@ public final class TestApp implements AutoCloseable {
         ZxingQrCodeAdapter qr = new ZxingQrCodeAdapter();
         auth = new AuthServiceImpl(users, security);
         eventUseCase = new EventServiceImpl(events, activities, registrations, attendance);
-        registrationUseCase = new RegistrationServiceImpl(registrations, events, activities, users);
-        attendanceUseCase = new AttendanceServiceImpl(attendance, activities, events, registrations, users, security, qr);
+        registrationUseCase = new RegistrationServiceImpl(registrations, events, activities, users, attendance);
+        attendanceUseCase = new AttendanceServiceImpl(attendance, activities, events, registrations, users, security, qr, ATTENDANCE_CLOCK);
         surveyUseCase = new SurveyServiceImpl(surveys, activities, registrations, attendance, events);
         certificateUseCase = new CertificateServiceImpl(certificates, events, activities, attendance, registrations, users, pdf,
                 emailSender, deliveries);
@@ -84,6 +86,12 @@ public final class TestApp implements AutoCloseable {
                 certificateUseCase, reportUseCase, new InMemorySessionStore(), javalin);
         baseUrl = "http://localhost:" + javalin.port();
     }
+
+    /**
+     * A frequência só abre perto do início da atividade. Os eventos dos testes são futuros, então o relógio da
+     * frequência fica adiantado, depois de todos eles.
+     */
+    public static final Clock ATTENDANCE_CLOCK = Clock.offset(Clock.systemUTC(), Duration.ofDays(90));
 
     public static TestApp start() {
         return new TestApp();

@@ -25,6 +25,7 @@ import com.eventos.domain.policies.MinimumActivitiesPolicy;
 import com.eventos.domain.policies.MinimumAttendancePercentagePolicy;
 import com.eventos.domain.policies.SingleCheckInPolicy;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -87,8 +88,11 @@ public final class DatabaseSeeder {
         User alunoSamir = ensureUser(userRepo, security, DEMO_ACCOUNTS.get(7));
 
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime eventStart = now.plusDays(1).withHour(8).withMinute(0).withSecond(0).withNano(0);
-        LocalDateTime eventEnd = now.plusDays(2).withHour(18).withMinute(0).withSecond(0).withNano(0);
+        // O simpósio está acontecendo quando a base é criada: duas atividades já terminaram (com presenças) e a
+        // sessão técnica está em andamento, para a leitura do QR Code poder ser demonstrada na hora.
+        LocalDateTime base = now.truncatedTo(ChronoUnit.HOURS);
+        LocalDateTime eventStart = base.minusHours(7);
+        LocalDateTime eventEnd = base.plusDays(1);
 
         Event simposio = eventRepo.save(new Event(null,
                 "XV Simpósio de Tecnologia da Informação",
@@ -107,7 +111,7 @@ public final class DatabaseSeeder {
         Activity keynote = actRepo.save(new Activity(null, simposio.getId(),
                 "Abertura & Palestra Magna: Evolução da POO e Arquitetura Limpa",
                 "Discussão sobre o papel da modelagem rica de objetos, encapsulamento de invariantes e independência de frameworks em sistemas modernos.",
-                new Period(eventStart.plusHours(1), eventStart.plusHours(3)),
+                new Period(base.minusHours(6), base.minusHours(4)),
                 new ActivityLocation("Auditório Principal", "Trilha Arquitetura", 200),
                 ActivityType.LECTURE, 200, 0,
                 List.of(new Speaker(null, "Prof. Marcio Giovane", "Palestrante Principal",
@@ -117,7 +121,7 @@ public final class DatabaseSeeder {
         Activity workshop = actRepo.save(new Activity(null, simposio.getId(),
                 "Workshop Prático: Padrões de Projeto e Refatoração em Java",
                 "Laboratório de boas práticas orientado por Strategy, Adapter, Factory e inversão de dependências (SOLID).",
-                new Period(eventStart.plusHours(4), eventStart.plusHours(7)),
+                new Period(base.minusHours(4), base.minusHours(1)),
                 new ActivityLocation("Laboratório de Informática 01", "Trilha Desenvolvimento", 40),
                 ActivityType.WORKSHOP, 40, 0,
                 List.of(
@@ -128,7 +132,7 @@ public final class DatabaseSeeder {
         Activity papers = actRepo.save(new Activity(null, simposio.getId(),
                 "Sessão Técnica: Apresentação dos Projetos Integradores de POO II",
                 "Banca examinadora e apresentação oral dos incrementos desenvolvidos pelas equipes discentes.",
-                new Period(eventStart.plusDays(1).plusHours(2), eventStart.plusDays(1).plusHours(6)),
+                new Period(base.minusHours(1), base.plusHours(3)),
                 new ActivityLocation("Sala de Conferências 04", "Trilha Avaliação", 60),
                 ActivityType.ORAL_PRESENTATION, 60, 0,
                 List.of(new Speaker(null, "Prof. Guiliano Rangel", "Presidente da Banca",
@@ -147,19 +151,19 @@ public final class DatabaseSeeder {
                 true, false));
 
         // Guilherme: Palestra Magna + Workshop, com presença validada nas duas (habilita avaliação e certificado).
-        register(regRepo, actRepo, simposio, alunoGui, List.of(keynote, workshop), now.minusHours(4));
+        register(regRepo, actRepo, simposio, alunoGui, List.of(keynote, workshop), now.minusDays(2));
         // Murilo: Palestra Magna + Sessão Técnica (esta não controla vagas).
-        register(regRepo, actRepo, simposio, alunoMurilo, List.of(keynote, papers), now.minusHours(3));
-        register(regRepo, actRepo, simposio, alunaDani, List.of(keynote), now.minusHours(2));
-        register(regRepo, actRepo, simposio, alunoSamir, List.of(workshop), now.minusHours(1));
+        register(regRepo, actRepo, simposio, alunoMurilo, List.of(keynote, papers), now.minusDays(2));
+        register(regRepo, actRepo, simposio, alunaDani, List.of(keynote), now.minusDays(1));
+        register(regRepo, actRepo, simposio, alunoSamir, List.of(workshop), now.minusDays(1));
 
-        attRepo.save(new AttendanceRecord(null, keynote.getId(), alunoGui.getId(), now.minusHours(2),
+        attRepo.save(new AttendanceRecord(null, keynote.getId(), alunoGui.getId(), base.minusHours(6),
                 AttendanceType.CHECK_IN, AttendanceRecord.ORIGIN_QR, "Presença validada via QR Code"));
         // Workshop de entrada e saída: com as duas marcações o Guilherme soma 5h de 9h (55%) e fica ELEGÍVEL ao
         // certificado (limite de 50%); Murilo e Danielly seguem inelegíveis, para mostrar a justificativa (CA-08).
-        attRepo.save(new AttendanceRecord(null, workshop.getId(), alunoGui.getId(), now.minusHours(2),
+        attRepo.save(new AttendanceRecord(null, workshop.getId(), alunoGui.getId(), base.minusHours(4),
                 AttendanceType.CHECK_IN, AttendanceRecord.ORIGIN_QR, "Entrada validada via QR Code"));
-        attRepo.save(new AttendanceRecord(null, workshop.getId(), alunoGui.getId(), now.minusHours(1),
+        attRepo.save(new AttendanceRecord(null, workshop.getId(), alunoGui.getId(), base.minusHours(1),
                 AttendanceType.CHECK_OUT, AttendanceRecord.ORIGIN_QR, "Saída validada via QR Code"));
 
         ensureShowcaseEvents(userRepo, eventRepo, actRepo);

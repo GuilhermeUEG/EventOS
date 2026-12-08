@@ -191,6 +191,10 @@ diferem em comportamento — diferem em dados e na política de frequência esco
 - Pergunta de escolha única tem ao menos duas opções; escala é de 1 a 5; resposta a pergunta inexistente é recusada.
 - Só avalia quem está inscrito, com presença validada, uma única vez, em questionário ativo (RN-13, RN-14).
 - Percentual de presença exigido está entre 0 (exclusivo) e 100; atividades obrigatórias não podem ser vazias.
+- Presença só a partir de 60 minutos antes da atividade, em evento que a aceite pelo estado; cancelado não gera certificado novo (D-11).
+- Presença vigente impede retirar a atividade da agenda ou cancelar a inscrição; o modo de escolha congela quando há inscritos (RN-17).
+- Sem escolha de atividades, a atividade com controle de vagas limita as inscrições no evento (RN-06).
+- Lançamento manual só com marcação que tenha efeito na regra da atividade, sem duplicar o registro vigente.
 
 ## Erros do domínio (ROO-11)
 

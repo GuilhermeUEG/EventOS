@@ -6,6 +6,7 @@ import com.eventos.domain.policies.CertificateEligibilityPolicy;
 import com.eventos.domain.policies.CertificatePolicyFactory;
 import com.eventos.domain.services.ConflictValidator;
 import java.io.Serializable;
+import java.time.Clock;
 import java.time.DateTimeException;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -131,6 +132,11 @@ public class Event implements Serializable {
         return LocalDateTime.now(zoneId());
     }
 
+    /** O mesmo, segundo o relógio informado. */
+    public LocalDateTime now(Clock clock) {
+        return LocalDateTime.now(clock.withZone(zoneId()));
+    }
+
     // ---------------------------------------------------------------- configuração
 
     /**
@@ -246,6 +252,32 @@ public class Event implements Serializable {
         return registrationDeadline == null || !now.isAfter(registrationDeadline);
     }
 
+    /** Uma nova inscrição seria aceita agora, considerando o estado e o prazo? */
+    public boolean acceptsRegistrations(LocalDateTime now) {
+        return isEnrollmentOpen() && isRegistrationWithinDeadline(now);
+    }
+
+    // ---------------------------------------------------------------- estado x frequência e certificado
+
+    /** Leitura de QR Code só enquanto o evento está publicado ou em andamento. */
+    public void assertAcceptsQrAttendance() {
+        if (!isPubliclyVisible()) {
+            throw new BusinessRuleException("A frequência por QR Code não está disponível: evento "
+                    + status.getDescription() + ".");
+        }
+    }
+
+    /** O responsável ainda corrige presenças depois do encerramento, mas não em rascunho ou cancelado. */
+    public void assertAcceptsManualAttendance() {
+        if (status == EventStatus.DRAFT || status == EventStatus.CANCELLED) {
+            throw new BusinessRuleException("Não é possível lançar presença: evento " + status.getDescription() + ".");
+        }
+    }
+
+    public boolean isCancelled() {
+        return status == EventStatus.CANCELLED;
+    }
+
     // ---------------------------------------------------------------- regras de inscrição
 
     /**
@@ -270,6 +302,39 @@ public class Event implements Serializable {
         }
         if (confirmedRegistrations >= maxCapacity) {
             throw new BusinessRuleException("O evento atingiu a capacidade máxima de " + maxCapacity + " participantes.");
+        }
+    }
+
+    /** Confere as vagas das atividades que a inscrição no evento inclui automaticamente (RN-06, RF-14). */
+    public void assertIncludedActivitiesHaveRoom(List<Activity> program, int confirmedRegistrations) {
+        for (Activity activity : program) {
+            if (limitsRegistrations(activity) && confirmedRegistrations >= activity.getMaxCapacity()) {
+                throw new BusinessRuleException("Não há mais vagas: a atividade '" + activity.getTitle() + "' comporta "
+                        + activity.getMaxCapacity() + " participantes e a inscrição neste evento inclui todas as atividades.");
+            }
+        }
+    }
+
+    /**
+     * Sem escolha de atividades, cada inscrito no evento ocupa um lugar em todas elas; por isso uma atividade com
+     * controle de vagas limita as inscrições no evento inteiro (RN-06).
+     */
+    private boolean limitsRegistrations(Activity activity) {
+        return !activitySelectionEnabled && activity.isRequiresRegistration();
+    }
+
+    /** Uma atividade nova ou revisada não pode comportar menos gente do que quem já está inscrito nela. */
+    public void assertCapacityCoversRegistrations(Activity activity, int confirmedRegistrations) {
+        if (limitsRegistrations(activity) && confirmedRegistrations > activity.getMaxCapacity()) {
+            throw new BusinessRuleException("A atividade comporta " + activity.getMaxCapacity() + " participantes, mas o evento já tem "
+                    + confirmedRegistrations + " inscritos com direito a ela.");
+        }
+    }
+
+    /** Depois que há inscritos, mudar o modo de escolha reinterpretaria inscrições e presenças (RN-17). */
+    public void assertSelectionModeCanBecome(boolean selectionEnabled, int confirmedRegistrations) {
+        if (selectionEnabled != activitySelectionEnabled && confirmedRegistrations > 0) {
+            throw new BusinessRuleException("O modo de escolha de atividades não pode mudar depois que há inscritos.");
         }
     }
 
@@ -300,6 +365,10 @@ public class Event implements Serializable {
     }
 
     public void assertCanCancelRegistration(LocalDateTime now) {
+        if (status == EventStatus.FINISHED || status == EventStatus.CANCELLED) {
+            throw new BusinessRuleException("A inscrição faz parte do histórico e não pode ser cancelada: evento "
+                    + status.getDescription() + ".");
+        }
         if (!isRegistrationWithinDeadline(now)) {
             throw new BusinessRuleException("O prazo para cancelamento da inscrição foi encerrado.");
         }

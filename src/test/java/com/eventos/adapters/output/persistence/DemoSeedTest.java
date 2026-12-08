@@ -79,6 +79,20 @@ class DemoSeedTest {
     }
 
     @Test
+    @DisplayName("há uma atividade em andamento para demonstrar o QR Code, e nenhuma presença semeada no futuro (CA-04)")
+    void liveQrDemonstration() {
+        java.time.LocalDateTime now = symposium.now();
+        var running = app.eventUseCase.getEvent(symposium.getId()).getActivities().get(2);
+        assertTrue(running.getPeriod().getStart().isBefore(now) && running.getPeriod().getEnd().isAfter(now));
+        assertTrue(app.registrations.findByEventAndUser(symposium.getId(), user("murilo.mendes@aluno.edu.br").getId())
+                .orElseThrow().getSelectedActivityIds().contains(running.getId()));
+        for (var activity : app.activities.findByEventId(symposium.getId())) {
+            app.attendance.findByActivityId(activity.getId())
+                    .forEach(record -> assertFalse(record.getTimestamp().isAfter(java.time.LocalDateTime.now()), activity.getTitle()));
+        }
+    }
+
+    @Test
     @DisplayName("semear de novo não duplica eventos nem contas")
     void idempotent() {
         long events = app.events.findAll().stream().filter(e -> e.getTitle().startsWith("XV Simpósio")).count();

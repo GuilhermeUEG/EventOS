@@ -109,7 +109,7 @@ public class EventosApplication {
         EventUseCase eventUseCase = new EventServiceImpl(eventRepository, activityRepository,
                 registrationRepository, attendanceRepository);
         RegistrationUseCase registrationUseCase = new RegistrationServiceImpl(
-                registrationRepository, eventRepository, activityRepository, userRepository);
+                registrationRepository, eventRepository, activityRepository, userRepository, attendanceRepository);
         AttendanceUseCase attendanceUseCase = new AttendanceServiceImpl(attendanceRepository, activityRepository,
                 eventRepository, registrationRepository, userRepository, securityAdapter, qrCodeGenerator);
         SurveyUseCase surveyUseCase = new SurveyServiceImpl(surveyRepository, activityRepository,
