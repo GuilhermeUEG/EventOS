@@ -42,6 +42,15 @@ public interface EventUseCase {
 
     Activity addActivityToEvent(Long eventId, Activity activity);
 
+    /**
+     * Grava a versão revisada de uma atividade. O horário não muda se já houver presença registrada nem se
+     * passar a colidir com a agenda de quem a escolheu.
+     */
+    Activity updateActivity(Long activityId, Activity revised);
+
+    /** Remove uma atividade que ainda não foi escolhida por ninguém nem tem presença registrada. */
+    void removeActivity(Long activityId);
+
     Activity getActivity(Long activityId);
 
     List<Activity> getEventActivities(Long eventId);

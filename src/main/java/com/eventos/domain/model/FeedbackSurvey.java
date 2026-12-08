@@ -30,7 +30,7 @@ public class FeedbackSurvey implements Serializable {
         }
         this.id = id;
         this.activityId = activityId;
-        this.title = title.trim();
+        this.title = TextRules.limit(title.trim(), 255, "O título do questionário");
         this.questions = new ArrayList<>(questions);
         this.active = active;
         this.anonymousResponses = anonymousResponses;

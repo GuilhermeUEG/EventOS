@@ -53,6 +53,8 @@ class EventController {
         app.get("/api/events/{id}/activities", this::listActivities);
         app.post("/api/events/{id}/activities", this::addActivity);
         app.get("/api/activities/{id}", this::getActivity);
+        app.put("/api/activities/{id}", this::updateActivity);
+        app.delete("/api/activities/{id}", this::removeActivity);
     }
 
     private void listEvents(Context ctx) {
@@ -181,12 +183,7 @@ class EventController {
         ApiRequests.CreateActivity body = support.body(ctx, ApiRequests.CreateActivity.class);
 
         int capacity = body.capacity() != null ? body.capacity() : 50;
-        List<Speaker> speakers = new ArrayList<>();
-        if (body.speakers() != null) {
-            for (ApiRequests.Speaker s : body.speakers()) {
-                speakers.add(new Speaker(null, s.name(), s.role(), s.bio(), s.photoUrl()));
-            }
-        }
+        List<Speaker> speakers = body.speakers() != null ? toSpeakers(body.speakers()) : List.of();
         ActivityType type = support.parseEnum(ActivityType.class, body.type(), "type");
         Activity activity = new Activity(null, eventId, body.title(), body.description(),
                 new Period(support.parseDateTime(body.start()), support.parseDateTime(body.end())),
@@ -195,6 +192,40 @@ class EventController {
                 AttendancePolicyFactory.create(body.attendancePolicy()),
                 body.requiresRegistration() == null || body.requiresRegistration());
         ctx.status(HttpStatus.CREATED).json(ApiMapper.activity(eventUseCase.addActivityToEvent(eventId, activity)));
+    }
+
+    /** Campos ausentes no corpo mantêm o valor atual. */
+    private void updateActivity(Context ctx) {
+        Activity current = eventUseCase.getActivity(support.pathId(ctx, "id"));
+        support.requireEventManager(ctx, current.getEventId());
+        ApiRequests.CreateActivity body = support.body(ctx, ApiRequests.CreateActivity.class);
+
+        ActivityType type = support.parseEnum(ActivityType.class, body.type(), "type");
+        int capacity = body.capacity() != null ? body.capacity() : current.getMaxCapacity();
+        Activity revised = new Activity(current.getId(), current.getEventId(),
+                body.title() != null ? body.title() : current.getTitle(),
+                body.description() != null ? body.description() : current.getDescription(),
+                new Period(body.start() != null ? support.parseDateTime(body.start()) : current.getPeriod().getStart(),
+                        body.end() != null ? support.parseDateTime(body.end()) : current.getPeriod().getEnd()),
+                new ActivityLocation(body.room() != null ? body.room() : current.getLocation().getRoom(),
+                        body.track() != null ? body.track() : current.getLocation().getSpaceOrTrack(), capacity),
+                type != null ? type : current.getType(), capacity, current.getCurrentEnrollments(),
+                body.speakers() != null ? toSpeakers(body.speakers()) : current.getSpeakers(),
+                body.attendancePolicy() != null && !body.attendancePolicy().isBlank()
+                        ? AttendancePolicyFactory.create(body.attendancePolicy()) : current.getAttendancePolicy(),
+                body.requiresRegistration() != null ? body.requiresRegistration() : current.isRequiresRegistration());
+        ctx.json(ApiMapper.activity(eventUseCase.updateActivity(current.getId(), revised)));
+    }
+
+    private void removeActivity(Context ctx) {
+        Activity current = eventUseCase.getActivity(support.pathId(ctx, "id"));
+        support.requireEventManager(ctx, current.getEventId());
+        eventUseCase.removeActivity(current.getId());
+        ctx.status(HttpStatus.NO_CONTENT);
+    }
+
+    private static List<Speaker> toSpeakers(List<ApiRequests.Speaker> requested) {
+        return requested.stream().map(s -> new Speaker(null, s.name(), s.role(), s.bio(), s.photoUrl())).toList();
     }
 
     private void getActivity(Context ctx) {

@@ -20,7 +20,7 @@ public final class Email implements Serializable {
         if (!EMAIL_PATTERN.matcher(normalized).matches()) {
             throw new ValidationException("Formato de e-mail inválido: " + value);
         }
-        this.value = normalized;
+        this.value = TextRules.limit(normalized, 255, "O e-mail");
     }
 
     public String getValue() {

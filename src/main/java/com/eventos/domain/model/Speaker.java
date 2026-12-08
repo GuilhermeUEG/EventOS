@@ -19,10 +19,12 @@ public final class Speaker implements Serializable {
             throw new ValidationException("Nome do palestrante/responsável é obrigatório.");
         }
         this.id = id;
-        this.name = name.trim();
-        this.roleInActivity = (roleInActivity == null || roleInActivity.trim().isEmpty()) ? "Palestrante" : roleInActivity.trim();
+        this.name = TextRules.limit(name.trim(), 255, "O nome do palestrante");
+        this.roleInActivity = (roleInActivity == null || roleInActivity.trim().isEmpty())
+                ? "Palestrante" : TextRules.limit(roleInActivity.trim(), 100, "O papel do palestrante");
         this.bio = bio != null ? bio.trim() : "";
-        this.photoUrl = (photoUrl != null && !photoUrl.trim().isEmpty()) ? photoUrl.trim() : null;
+        this.photoUrl = (photoUrl != null && !photoUrl.trim().isEmpty())
+                ? TextRules.limit(photoUrl.trim(), 500, "O endereço da foto") : null;
     }
 
     public Long getId() {

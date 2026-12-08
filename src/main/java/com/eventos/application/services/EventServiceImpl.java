@@ -3,18 +3,21 @@ package com.eventos.application.services;
 import com.eventos.application.commands.EventUpdate;
 import com.eventos.application.ports.input.EventUseCase;
 import com.eventos.application.ports.output.ActivityRepository;
+import com.eventos.application.ports.output.AttendanceRepository;
 import com.eventos.application.ports.output.EventRepository;
+import com.eventos.application.ports.output.RegistrationRepository;
+import com.eventos.domain.exceptions.BusinessRuleException;
+import com.eventos.domain.exceptions.ConflictException;
 import com.eventos.domain.exceptions.EntityNotFoundException;
-import com.eventos.domain.exceptions.ValidationException;
 import com.eventos.domain.model.Activity;
 import com.eventos.domain.model.ActivityFilter;
 import com.eventos.domain.model.ActivityType;
 import com.eventos.domain.model.Event;
 import com.eventos.domain.model.EventStatus;
+import com.eventos.domain.model.Registration;
 import com.eventos.domain.policies.CertificateEligibilityPolicy;
 import java.time.LocalDateTime;
 import java.util.Comparator;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
@@ -22,14 +25,20 @@ import java.util.stream.Stream;
 public class EventServiceImpl implements EventUseCase {
     private final EventRepository eventRepository;
     private final ActivityRepository activityRepository;
+    private final RegistrationRepository registrationRepository;
+    private final AttendanceRepository attendanceRepository;
 
-    public EventServiceImpl(EventRepository eventRepository, ActivityRepository activityRepository) {
+    public EventServiceImpl(EventRepository eventRepository, ActivityRepository activityRepository,
+                            RegistrationRepository registrationRepository, AttendanceRepository attendanceRepository) {
         this.eventRepository = eventRepository;
         this.activityRepository = activityRepository;
+        this.registrationRepository = registrationRepository;
+        this.attendanceRepository = attendanceRepository;
     }
 
     @Override
     public Event createEvent(Event event) {
+        event.assertRequiredActivitiesBelongToEvent(event.getCertificateEligibilityPolicy());
         return eventRepository.save(event);
     }
 
@@ -55,13 +64,6 @@ public class EventServiceImpl implements EventUseCase {
     @Override
     public Event changeCertificatePolicy(Long eventId, CertificateEligibilityPolicy policy) {
         Event event = getEvent(eventId);
-        Set<Long> eventActivityIds = new HashSet<>();
-        event.getActivities().forEach(a -> eventActivityIds.add(a.getId()));
-        for (Long required : policy.spec().activityIds()) {
-            if (!eventActivityIds.contains(required)) {
-                throw new ValidationException("A atividade " + required + " não pertence a este evento.");
-            }
-        }
         event.changeCertificatePolicy(policy);
         return eventRepository.save(event);
     }
@@ -133,6 +135,48 @@ public class EventServiceImpl implements EventUseCase {
         // O agregado valida período, conflito de sala e estado do evento, e vincula a atividade a ele.
         event.addActivity(activity);
         return activityRepository.save(activity);
+    }
+
+    @Override
+    public Activity updateActivity(Long activityId, Activity revised) {
+        Activity current = getActivity(activityId);
+        Event event = getEvent(current.getEventId());
+        event.replaceActivity(revised);
+        if (!current.getPeriod().equals(revised.getPeriod())) {
+            if (!attendanceRepository.findByActivityId(activityId).isEmpty()) {
+                throw new BusinessRuleException("Não é possível mudar o horário de uma atividade com presença já registrada.");
+            }
+            assertNoAgendaConflict(event, revised);
+        }
+        return activityRepository.save(revised);
+    }
+
+    @Override
+    public void removeActivity(Long activityId) {
+        Activity current = getActivity(activityId);
+        Event event = getEvent(current.getEventId());
+        event.removeActivity(activityId);
+        if (!attendanceRepository.findByActivityId(activityId).isEmpty()) {
+            throw new BusinessRuleException("Não é possível remover uma atividade com presença já registrada.");
+        }
+        if (registrationRepository.countConfirmedByActivityId(activityId) > 0) {
+            throw new BusinessRuleException("Não é possível remover uma atividade escolhida por participantes inscritos.");
+        }
+        activityRepository.delete(activityId);
+    }
+
+    /** Mudar o horário não pode deixar ninguém com duas atividades escolhidas ao mesmo tempo (RN-07). */
+    private void assertNoAgendaConflict(Event event, Activity revised) {
+        for (Registration registration : registrationRepository.findByEventId(event.getId())) {
+            Set<Long> chosen = registration.getSelectedActivityIds();
+            if (!registration.isConfirmed() || !chosen.contains(revised.getId())) continue;
+            for (Activity other : event.getActivities()) {
+                if (chosen.contains(other.getId()) && revised.overlapsInTimeWith(other)) {
+                    throw new ConflictException("O novo horário colide com '" + other.getTitle()
+                            + "' na agenda de participantes já inscritos.");
+                }
+            }
+        }
     }
 
     @Override

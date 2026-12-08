@@ -49,7 +49,7 @@ public class Activity implements Serializable {
         }
         this.id = id;
         this.eventId = eventId;
-        this.title = title.trim();
+        this.title = TextRules.limit(title.trim(), 255, "O título da atividade");
         this.description = description != null ? description.trim() : "";
         this.period = period;
         this.location = location;

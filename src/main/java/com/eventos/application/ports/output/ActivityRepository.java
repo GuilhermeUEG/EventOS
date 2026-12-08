@@ -20,4 +20,7 @@ public interface ActivityRepository {
     boolean reserveSlot(Long activityId);
 
     void releaseSlot(Long activityId);
+
+    /** Apaga a atividade; quem decide se pode é o agregado do evento. */
+    void delete(Long activityId);
 }
