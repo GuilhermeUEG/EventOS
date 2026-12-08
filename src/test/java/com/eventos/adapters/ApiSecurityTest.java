@@ -184,14 +184,15 @@ class ApiSecurityTest {
     }
 
     @Test
-    @DisplayName("participante só acessa os próprios dados; equipe acessa os de qualquer um")
+    @DisplayName("cada um acessa os próprios dados; contas de terceiros só o administrador")
     void selfOrStaff() {
         long mine = participant.getId();
         assertEquals(200, api.get("/api/users/" + mine, participantToken).status());
         assertEquals(403, api.get("/api/users/" + ownerOrg.getId(), participantToken).status());
         assertEquals(403, api.get("/api/registrations/user/" + ownerOrg.getId(), participantToken).status());
         assertEquals(403, api.put("/api/users/" + ownerOrg.getId(), participantToken, Map.of("name", "Hackeado")).status());
-        assertEquals(200, api.get("/api/users/" + mine, ownerToken).status());
+        assertEquals(403, api.get("/api/users/" + mine, ownerToken).status(), "organizador não lê contas alheias");
+        assertEquals(200, api.get("/api/users/" + mine, adminToken).status());
         assertEquals(403, api.put("/api/users/" + mine + "/password", ownerToken,
                 Map.of("currentPassword", TestApp.DEFAULT_PASSWORD, "newPassword", "novasenha")).status(), "ninguém troca senha de terceiros");
     }

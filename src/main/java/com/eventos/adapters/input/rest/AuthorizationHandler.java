@@ -36,10 +36,10 @@ public class AuthorizationHandler {
         return session;
     }
 
-    public AuthenticatedSession requireSelfOrStaff(Context ctx, Long requestedUserId) {
+    /** Dados pessoais da conta: só o titular ou o administrador (RNF-08). */
+    public AuthenticatedSession requireSelfOrAdmin(Context ctx, Long requestedUserId) {
         AuthenticatedSession session = requireAuthenticated(ctx);
-        if (!session.userId().equals(requestedUserId)
-                && !session.hasAnyRole(UserRole.ADMIN, UserRole.ORGANIZER)) {
+        if (!session.userId().equals(requestedUserId) && !session.hasAnyRole(UserRole.ADMIN)) {
             throw new ForbiddenException("Não é permitido acessar ou alterar dados de outro participante.");
         }
         return session;

@@ -8,6 +8,7 @@ import io.javalin.http.HttpStatus;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Inscrições, agenda pessoal e cancelamento (RF-11 a RF-18). O participante da operação é sempre o
@@ -68,13 +69,15 @@ class RegistrationController {
 
     private void getUserRegistrations(Context ctx) {
         Long userId = support.pathId(ctx, "userId");
-        support.authorization().requireSelfOrStaff(ctx, userId);
-        ctx.json(registrationUseCase.getUserRegistrations(userId).stream().map(ApiMapper::registration).toList());
+        Predicate<Long> visible = support.eventsVisibleAbout(ctx, userId);
+        ctx.json(registrationUseCase.getUserRegistrations(userId).stream()
+                .filter(r -> visible.test(r.getEventId())).map(ApiMapper::registration).toList());
     }
 
     private void getAgenda(Context ctx) {
         Long userId = support.pathId(ctx, "userId");
-        support.authorization().requireSelfOrStaff(ctx, userId);
-        ctx.json(ApiMapper.activities(registrationUseCase.getParticipantAgenda(userId, support.pathId(ctx, "eventId"))));
+        Long eventId = support.pathId(ctx, "eventId");
+        support.requireSelfOrEventManager(ctx, userId, eventId);
+        ctx.json(ApiMapper.activities(registrationUseCase.getParticipantAgenda(userId, eventId)));
     }
 }

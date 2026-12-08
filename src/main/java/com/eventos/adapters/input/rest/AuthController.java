@@ -79,13 +79,13 @@ class AuthController {
 
     private void getUser(Context ctx) {
         Long id = support.pathId(ctx, "id");
-        support.authorization().requireSelfOrStaff(ctx, id);
+        support.authorization().requireSelfOrAdmin(ctx, id);
         ctx.json(ApiMapper.user(authUseCase.getUserById(id)));
     }
 
     private void updateUser(Context ctx) {
         Long id = support.pathId(ctx, "id");
-        support.authorization().requireSelfOrStaff(ctx, id);
+        support.authorization().requireSelfOrAdmin(ctx, id);
         ApiRequests.UpdateProfile body = support.body(ctx, ApiRequests.UpdateProfile.class);
         ctx.json(ApiMapper.user(authUseCase.updateProfile(id, body.name())));
     }
@@ -107,7 +107,12 @@ class AuthController {
         Long id = support.pathId(ctx, "id");
         ApiRequests.ChangeRole body = support.body(ctx, ApiRequests.ChangeRole.class);
         UserRole role = support.parseEnum(UserRole.class, support.required(body.role(), "role"), "role");
+        UserRole previous = authUseCase.getUserById(id).getRole();
         UserResponse updated = ApiMapper.user(authUseCase.changeRole(session.userId(), id, role));
+        if (previous != role) {
+            // A sessão guarda o perfil do login: sem encerrá-la, o perfil antigo valeria por até 8 horas.
+            sessionStore.revokeAllFor(id);
+        }
         ctx.json(updated);
     }
 

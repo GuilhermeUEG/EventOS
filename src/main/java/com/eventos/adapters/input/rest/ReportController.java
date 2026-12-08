@@ -7,10 +7,12 @@ import com.eventos.domain.model.Certificate;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
 import io.javalin.http.HttpStatus;
+import java.util.function.Predicate;
 
 /**
  * Relatórios operacionais (RF-29 a RF-31) e certificados (RF-32, RF-33). Relatórios exigem ser
- * responsável pelo evento ou administrador; certificados exigem ser o titular ou ter perfil de gestão.
+ * responsável pelo evento ou administrador; certificados exigem ser o titular, o responsável
+ * pelo evento ou o administrador.
  */
 class ReportController {
     private final ReportUseCase reportUseCase;
@@ -49,6 +51,10 @@ class ReportController {
         app.get("/api/certificates/download/{id}", this::downloadCertificate);
     }
 
+    private void requireOwnerOrManager(Context ctx, Certificate certificate) {
+        support.requireSelfOrEventManager(ctx, certificate.getUserId(), certificate.getEventId());
+    }
+
     private Long managedEventId(Context ctx) {
         Long eventId = support.pathId(ctx, "eventId");
         support.requireEventManager(ctx, eventId);
@@ -73,14 +79,16 @@ class ReportController {
 
     private void eligibility(Context ctx) {
         Long userId = support.pathId(ctx, "userId");
-        support.authorization().requireSelfOrStaff(ctx, userId);
-        ctx.json(certificateUseCase.checkEligibility(support.pathId(ctx, "eventId"), userId));
+        Long eventId = support.pathId(ctx, "eventId");
+        support.requireSelfOrEventManager(ctx, userId, eventId);
+        ctx.json(certificateUseCase.checkEligibility(eventId, userId));
     }
 
     private void issue(Context ctx) {
         Long userId = support.pathId(ctx, "userId");
-        support.authorization().requireSelfOrStaff(ctx, userId);
-        Certificate cert = certificateUseCase.issueCertificateIfEligible(support.pathId(ctx, "eventId"), userId);
+        Long eventId = support.pathId(ctx, "eventId");
+        support.requireSelfOrEventManager(ctx, userId, eventId);
+        Certificate cert = certificateUseCase.issueCertificateIfEligible(eventId, userId);
         ctx.status(HttpStatus.CREATED).json(ApiMapper.certificate(cert, true));
     }
 
@@ -90,20 +98,21 @@ class ReportController {
      */
     private void sendByEmail(Context ctx) {
         Long id = support.pathId(ctx, "id");
-        support.authorization().requireSelfOrStaff(ctx, certificateUseCase.getCertificateById(id).getUserId());
+        requireOwnerOrManager(ctx, certificateUseCase.getCertificateById(id));
         ctx.json(ApiMapper.delivery(certificateUseCase.sendCertificateByEmail(id)));
     }
 
     private void deliveries(Context ctx) {
         Long id = support.pathId(ctx, "id");
-        support.authorization().requireSelfOrStaff(ctx, certificateUseCase.getCertificateById(id).getUserId());
+        requireOwnerOrManager(ctx, certificateUseCase.getCertificateById(id));
         ctx.json(certificateUseCase.getDeliveries(id).stream().map(ApiMapper::delivery).toList());
     }
 
     private void userCertificates(Context ctx) {
         Long userId = support.pathId(ctx, "userId");
-        support.authorization().requireSelfOrStaff(ctx, userId);
-        ctx.json(certificateUseCase.getUserCertificates(userId).stream().map(c -> ApiMapper.certificate(c, true)).toList());
+        Predicate<Long> visible = support.eventsVisibleAbout(ctx, userId);
+        ctx.json(certificateUseCase.getUserCertificates(userId).stream()
+                .filter(c -> visible.test(c.getEventId())).map(c -> ApiMapper.certificate(c, true)).toList());
     }
 
     /** Verificação pública de autenticidade: não expõe identificadores internos do titular. */
@@ -114,7 +123,7 @@ class ReportController {
     private void downloadCertificate(Context ctx) {
         Long id = support.pathId(ctx, "id");
         Certificate certificate = certificateUseCase.getCertificateById(id);
-        support.authorization().requireSelfOrStaff(ctx, certificate.getUserId());
+        requireOwnerOrManager(ctx, certificate);
         ctx.contentType("application/pdf");
         ctx.header("Content-Disposition", "inline; filename=certificado_" + id + ".pdf");
         ctx.result(certificateUseCase.exportCertificatePdf(id));

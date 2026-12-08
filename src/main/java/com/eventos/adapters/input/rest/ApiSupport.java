@@ -14,6 +14,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.function.Predicate;
 
 /**
  * Utilitários compartilhados pelos controllers: leitura segura do corpo, conversões e autorização
@@ -77,6 +78,29 @@ final class ApiSupport {
             }
         }
         return session;
+    }
+
+    /**
+     * Dados de um participante dentro de um evento (agenda, certificado, elegibilidade): o próprio titular,
+     * o organizador responsável por aquele evento ou o administrador. Ser organizador de outro evento não basta.
+     */
+    void requireSelfOrEventManager(Context ctx, Long userId, Long eventId) {
+        if (!authorization.requireAuthenticated(ctx).userId().equals(userId)) {
+            requireEventManager(ctx, eventId);
+        }
+    }
+
+    /**
+     * Para listagens de um participante que cruzam eventos: devolve o filtro de eventos que quem pede pode ver.
+     * Titular e administrador veem todos; o organizador, só os eventos pelos quais responde.
+     */
+    Predicate<Long> eventsVisibleAbout(Context ctx, Long userId) {
+        AuthenticatedSession session = authorization.requireAuthenticated(ctx);
+        if (session.userId().equals(userId) || session.role() == UserRole.ADMIN) {
+            return eventId -> true;
+        }
+        authorization.requireRole(ctx, UserRole.ADMIN, UserRole.ORGANIZER);
+        return eventId -> session.userId().equals(eventUseCase.getEvent(eventId).getOrganizerId());
     }
 
     /** Eventos fora de estado público só podem ser vistos por quem os gerencia (RN-04). */

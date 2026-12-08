@@ -1724,14 +1724,15 @@ async function loadUsers() {
 async function saveUserRole(userId) {
     const role = $(`role-sel-${userId}`).value;
     try {
+        const ownRoleChanged = userId === activeUser.id && role !== activeUser.role;
         await api(`/api/users/${userId}/role`, { method: 'PUT', body: { role } });
-        setMessage('users-msg', 'Perfil atualizado.', 'success');
-        if (userId === activeUser.id) {
-            activeUser = await api('/api/auth/me');
-            safeStorage(() => localStorage.setItem('eventos_user', JSON.stringify(activeUser)));
-            updateUI();
-            if (!isAdmin()) showTab('prog');
+        if (ownRoleChanged) {
+            // O servidor encerra as sessões de quem muda de perfil, inclusive a de quem fez a mudança.
+            sessionExpired();
+            setMessage('auth-error', 'Seu perfil mudou. Entre novamente.', 'success');
+            return;
         }
+        setMessage('users-msg', 'Perfil atualizado. A pessoa precisa entrar novamente.', 'success');
     } catch (error) {
         setMessage('users-msg', describeError(error), 'error');
         loadUsers();
