@@ -66,7 +66,7 @@ class SurveyController {
     private void canEvaluate(Context ctx) {
         Long activityId = support.pathId(ctx, "activityId");
         Long userId = support.pathId(ctx, "userId");
-        support.authorization().requireSelfOrStaff(ctx, userId);
+        support.requireSelfOrEventManager(ctx, userId, eventUseCase.getActivity(activityId).getEventId());
         EvaluationEligibility eligibility = surveyUseCase.checkEvaluationEligibility(userId, activityId);
         ctx.json(new EvaluationEligibilityResponse(activityId, userId, eligibility.eligible(), eligibility.reason()));
     }

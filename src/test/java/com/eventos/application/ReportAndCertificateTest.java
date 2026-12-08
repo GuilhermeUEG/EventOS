@@ -29,7 +29,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("Relatórios (RF-29 a RF-31) e certificados (RF-32, RF-33, RN-15, RN-16)")
+@DisplayName("Relatórios (RF-29 a RF-31) e certificados (RF-32, RF-33, RN-16, RN-17)")
 class ReportAndCertificateTest {
     private static TestApp app;
     private static User organizer;
@@ -180,7 +180,7 @@ class ReportAndCertificateTest {
     }
 
     @Test
-    @DisplayName("certificado emitido não muda quando a regra do evento muda depois (RN-16), e a regra congela ao encerrar")
+    @DisplayName("certificado emitido não muda quando a regra do evento muda depois (RN-17), e a regra congela ao encerrar")
     void issuedCertificatesAreHistorical() {
         Event event = Fixtures.newEvent(app, organizer, 20, new MinimumAttendancePercentagePolicy(50));
         Activity a = Fixtures.addActivity(app, event, "A", "Sala 1", 9, 1);
@@ -262,7 +262,7 @@ class ReportAndCertificateTest {
     }
 
     @Test
-    @DisplayName("clique repetido logo após um envio bem-sucedido não manda o mesmo e-mail duas vezes (RNF-10)")
+    @DisplayName("clique repetido logo após um envio bem-sucedido não manda o mesmo e-mail duas vezes (RNF-11)")
     void repeatedSendDoesNotDuplicate() {
         app.emailSender.failWith(null);
         User carla = Fixtures.participant(app, "Carla Clique");

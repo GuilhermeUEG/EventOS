@@ -14,9 +14,9 @@ usam a **mesma API REST** e o **mesmo banco**.
 |---|---|
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Diagrama hexagonal, pacotes, onde ficam as regras, segurança, banco |
 | [docs/MODELO_DOMINIO.md](docs/MODELO_DOMINIO.md) | Glossário, diagrama de classes, mapa de responsabilidades, invariantes |
-| [docs/DECISOES.md](docs/DECISOES.md) | Decisões D-01 a D-08 (com alternativas), 9 refatorações antes/depois, rastreabilidade ROO-01 a ROO-12, simplificações |
+| [docs/DECISOES.md](docs/DECISOES.md) | Decisões D-01 a D-10 (com alternativas), 15 refatorações antes/depois, rastreabilidade ROO-01 a ROO-12, simplificações |
 | [docs/API.md](docs/API.md) | Todos os endpoints, perfis, corpos e códigos de erro |
-| [DocumentacaoAux.md](DocumentacaoAux.md) | Escolhas de ferramentas (Gradle, remoção do Spring Boot, JDK) |
+| [DocumentacaoAux.md](DocumentacaoAux.md) | Escolhas de ferramentas (Gradle, por que não há Spring Boot, JDK) |
 
 ## 1. Como executar
 
@@ -39,7 +39,7 @@ Ao iniciar: o banco H2 é criado/migrado, a **base de demonstração** é povoad
 | Opção | Efeito |
 |---|---|
 | `./gradlew run --args="--no-desktop"` | Sobe só API e site |
-| `./gradlew run --args="--seed-large"` | Cria também a base de carga: 500 participantes e 100 atividades (RNF-08) |
+| `./gradlew run --args="--seed-large"` | Cria também a base de carga: 500 participantes e 100 atividades (RNF-10) |
 | `EVENTOS_PORT` | Porta HTTP (padrão 7000) |
 | `EVENTOS_DB_URL` | URL JDBC do H2 (padrão: arquivo `./eventosdb`) |
 | `EVENTOS_DEMO_MODE=false` | Não povoa o seed e desliga o seletor de contas de demonstração |
@@ -72,7 +72,7 @@ EVENTOS_ADMIN_EMAIL=admin@exemplo.edu.br EVENTOS_ADMIN_PASSWORD=<senha-forte> \
 ./gradlew test           # .\gradlew.bat test no Windows
 ```
 
-169 testes automatizados (23 classes) sem depender de interface, usando H2 em **memória** (não tocam o banco da aplicação). Relatório HTML em
+185 testes automatizados (26 classes) sem depender de interface, usando H2 em **memória** (não tocam o banco da aplicação). Relatório HTML em
 `build/reports/tests/test/index.html`. O teste que monta a janela Swing é ignorado automaticamente quando não há display.
 
 ## 2. Credenciais de demonstração
@@ -120,22 +120,22 @@ Status: **Pronto** = implementado, integrado (API + banco reais) e testado. Os t
 | RF | ROO | Responsabilidade / implementação | Teste ou demonstração | Situação |
 |---|---|---|---|---|
 | RF-01 Cadastro | 01, 03 | `AuthServiceImpl.register`, `Email`, `User` (cadastro público sempre cria participante) | `UserManagementTest`, `ApiSecurityTest` | Pronto |
-| RF-02 Autenticação e permissões | 02, 08 | `AuthServiceImpl.login`, `InMemorySessionStore`, `AuthorizationHandler`, `ApiSupport.requireEventManager` | `ApiSecurityTest` (401/403, posse do evento) | Pronto |
+| RF-02 Autenticação e permissões | 02, 08 | `AuthServiceImpl.login`, `InMemorySessionStore` (revoga na troca de perfil), `AuthorizationHandler`, `ApiSupport` | `ApiSecurityTest`, `AccessControlTest` (401/403, posse do evento) | Pronto |
 | RF-03 Dados do participante | 02 | `AuthServiceImpl.updateProfile/changePassword`, `PUT /users/{id}` | `UserManagementTest`, `ApiSecurityTest` | Pronto |
-| RF-04 Eventos | 01, 02 | `Event` (ciclo de vida), `EventServiceImpl`, `EventController` | `EventTest`, `RegistrationRulesTest` | Pronto |
-| RF-05 Tipos de atividade | 01, 03, 06 | `Activity`, `ActivityType` (inclui "outro"), sem subclasses por tipo | `PersistenceAdaptersTest` | Pronto |
-| RF-06 Trilhas e espaços | 01, 03 | `ActivityLocation`, `ActivityFilter` | `ActivityFilterTest` | Pronto |
-| RF-07 Horários, locais e conflitos | 04, 11 | `Event.addActivity` + `ConflictValidator` (conflito de sala **bloqueado**) | `EventTest`, `ApiSecurityTest` (409) | Pronto |
-| RF-08 Pessoas e papéis | 01, 03 | `Speaker` (foto opcional), `Activity.addSpeaker` | `ActivityAndRegistrationTest`, `PersistenceAdaptersTest` | Pronto |
+| RF-04 Eventos | 01, 02 | `Event` (ciclo de vida), `EventVenue` (local e modalidade), `EventServiceImpl`, `EventController` | `EventTest`, `RegistrationRulesTest`, `ParticipantViewAndReportApiTest.eventVenue` | Pronto |
+| RF-05 Tipos de atividade | 01, 03, 06 | `Activity`, `ActivityType` (inclui produto e "outro"), sem subclasses por tipo; cadastro, edição e remoção (D-10) | `PersistenceAdaptersTest`, `ActivityMaintenanceTest` | Pronto |
+| RF-06 Trilhas e espaços | 01, 03 | `ActivityLocation`, `ActivityFilter`; no site, agrupamento por dia, trilha, formato ou local | `ActivityFilterTest` | Pronto |
+| RF-07 Horários, locais e conflitos | 04, 11 | `Event.addActivity/replaceActivity` + `ConflictValidator` (conflito de sala **bloqueado**) | `EventTest`, `ApiSecurityTest`, `ActivityMaintenanceTest` (409) | Pronto |
+| RF-08 Pessoas e papéis | 01, 03 | `Speaker` (foto opcional), lista de pessoas da `Activity` | `ActivityAndRegistrationTest`, `PersistenceAdaptersTest` | Pronto |
 | RF-09 Consulta com filtros | 03, 04 | `ActivityFilter` (data, horário, trilha, tipo, sala, texto), `GET /events/{id}/activities` | `ActivityFilterTest`, `LargeDatasetTest` | Pronto |
 | RF-10 Página web | 09 | `EventController.listEvents`, `index.html` + `app.js`; rascunhos ocultos | `ApiSecurityTest.draftsAreHiddenFromVisitors` | Pronto |
-| RF-11 Programação e pessoas no site | 09 | `GET /events/{id}`, programação com palestrantes; página inicial com eventos, atividades e pessoas em destaque (`GET /home`) | `ApiSecurityTest`, `HomePageTest`, script de contrato do site | Pronto |
+| RF-11 Programação e pessoas no site | 09 | `GET /events/{id}`, programação com palestrantes; página inicial com eventos, atividades e pessoas em destaque (`GET /home`) | `ApiSecurityTest`, `HomePageTest` | Pronto |
 | RF-12 Cadastro e inscrição pelo site | 09 | `AuthController`, `RegistrationController`, `RegistrationServiceImpl` | `EndToEndScenarioTest` | Pronto |
 | RF-13 Regra de inscrição configurável | 04, 05 | `Event.configureRegistration/assertCanRegister`, `Activity.requiresRegistration` | `EventTest`, `RegistrationRulesTest.configurableRegistrationRules` | Pronto |
-| RF-14 Controle de vagas | 02, 08 | `Activity.bookSlot`, `ActivityRepository.reserveSlot` (atômico) | `RegistrationRulesTest`, `PersistenceAdaptersTest` (concorrência) | Pronto |
+| RF-14 Controle de vagas | 02, 08 | `Activity.assertHasAvailableSlot`, `ActivityRepository.reserveSlot` (atômico) | `RegistrationRulesTest`, `PersistenceAdaptersTest` (concorrência) | Pronto |
 | RF-15 Cancelamento | 02 | `Registration.cancel`, `Event.assertCanCancelRegistration` | `RegistrationRulesTest.cancelReleasesSlots` | Pronto |
 | RF-16 Seleção de atividades | 01, 04 | `RegistrationServiceImpl.addActivityToRegistration` | `RegistrationRulesTest` | Pronto |
-| RF-17 Agenda cronológica | 01 | `getParticipantAgenda` | `RegistrationRulesTest.agendaConflict` | Pronto |
+| RF-17 Agenda cronológica | 01 | `getParticipantAgenda`; `Event.admits` define o acesso | `RegistrationRulesTest.agendaConflict`, `ParticipantViewAndReportApiTest` | Pronto |
 | RF-18 Conflitos na agenda | 04, 11 | `ConflictValidator.validateParticipantAgendaConflict` (bloqueia) | `RegistrationRulesTest.agendaConflict` | Pronto |
 | RF-19 Critério de presença | 05, 07, 10 | `AttendancePolicy` (check-in único, entrada e saída, manual), `AttendancePolicyFactory` | `AttendancePolicyTest` | Pronto |
 | RF-20 Gerar QR Code | 07, 09 | `Pbkdf2SecurityAdapter` (HMAC), `ZxingQrCodeAdapter` (portas) | `SecurityAndQrAdaptersTest` (decodifica a imagem) | Pronto |
@@ -147,7 +147,7 @@ Status: **Pronto** = implementado, integrado (API + banco reais) e testado. Os t
 | RF-26 Avaliar só inscrito com presença | 02, 11 | `FeedbackSurvey.checkEligibility` (com motivo) | `AttendanceRulesTest`, `EndToEndScenarioTest` | Pronto |
 | RF-27 Uma resposta por participante | 02, 11 | `SurveyServiceImpl.submitResponse` + `UNIQUE` no banco | `EndToEndScenarioTest` | Pronto |
 | RF-28 Consolidar resultados | 01, 05 | `FeedbackSurvey.summarize`, `SurveyResultsDto` | `SurveyDomainTest`, `EndToEndScenarioTest` | Pronto |
-| RF-29 Relatório de inscritos | 09 | `ReportServiceImpl.getEnrolledReport` | `ReportAndCertificateTest` | Pronto |
+| RF-29 Relatório de inscritos | 09 | `ReportServiceImpl.getEnrolledReport` (do evento ou de uma atividade, com totais) | `ReportAndCertificateTest`, `ParticipantViewAndReportApiTest.enrolledReportPerActivity` | Pronto |
 | RF-30 Relatório de frequência | 09 | `getAttendanceReport` (por participante e atividade) | `ReportAndCertificateTest`, `LargeDatasetTest` | Pronto |
 | RF-31 Exportação portátil | 09, 10 | CSV e PDF (`ReportServiceImpl`, `OpenPdfGeneratorAdapter`) | `ReportAndCertificateTest` | Pronto |
 | RF-32 Critério de certificado (D) | 05, 10 | `CertificateEligibilityPolicy` (3 estratégias) | `CertificatePolicyTest`, `ReportAndCertificateTest` | Pronto |
@@ -163,13 +163,14 @@ Status: **Pronto** = implementado, integrado (API + banco reais) e testado. Os t
 | RN-07 conflitos com política uniforme | `ConflictValidator`: sempre bloqueia, com mensagem que cita a colisão |
 | RN-09 frequência por atividade · RN-10 QR sem dado pessoal | `Activity.attendancePolicy` · HMAC sem identificadores pessoais |
 | RN-11/12 autoria e rastreabilidade | `AttendanceRecord.recordedBy/notes`, revogação auditável |
-| RN-14 política de anonimato informada antes do envio | `FeedbackSurvey.identificationNotice`, exibido na avaliação |
-| RN-16 histórico não muda em silêncio | política de frequência imutável; certificado emitido persiste; política congela ao encerrar |
-| RN-19 fuso do evento | `Event.timeZone/now()`, usado em inscrição e frequência |
+| RN-15 política de anonimato informada antes do envio | `FeedbackSurvey.identificationNotice`, exibido na avaliação |
+| RN-17 histórico não muda em silêncio | política de frequência imutável; certificado emitido persiste; política congela ao encerrar |
+| RN-18 alteração só por responsável | `ApiSupport.requireEventManager/requireSelfOrEventManager` |
+| RN-20 fuso do evento | `Event.timeZone/now()`, usado em inscrição e frequência |
 | RNF-05/06 hash e autorização no servidor | PBKDF2; `AuthorizationHandler` |
-| RNF-08 desempenho (500 participantes, 100 atividades) | `LargeDatasetTest`: relatórios e consultas em dezenas/centenas de ms |
-| RNF-10 sem duplicidade | leitura de QR idempotente; vaga reservada atomicamente |
-| RNF-12 observabilidade | SLF4J, sem senhas nem tokens nos logs |
+| RNF-10 desempenho (500 participantes, 100 atividades) | `LargeDatasetTest`: relatórios e consultas em dezenas/centenas de ms |
+| RNF-11 sem duplicidade | leitura de QR idempotente; vaga reservada atomicamente |
+| RNF-14 observabilidade | SLF4J, sem senhas nem tokens nos logs |
 
 ## 5. Limitações conhecidas
 

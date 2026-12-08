@@ -196,7 +196,7 @@
 
                 <dl class="event-facts">
                     <div class="fact"><dt>Período</dt><dd id="hero-meta-dates">—</dd></div>
-                    <div class="fact"><dt>Locais</dt><dd id="hero-meta-rooms">—</dd></div>
+                    <div class="fact"><dt>Local e salas</dt><dd id="hero-meta-rooms">—</dd></div>
                     <div class="fact"><dt>Certificado</dt><dd id="hero-meta-rule">—</dd></div>
                     <div class="fact"><dt>Vagas e prazo</dt><dd id="hero-meta-capacity">—</dd></div>
                 </dl>
@@ -233,6 +233,16 @@
                             <div class="filter-field">
                                 <label for="filter-type">Formato</label>
                                 <select class="select-filter" id="filter-type" onchange="refreshProgram()"><option value="">Todos</option></select>
+                            </div>
+                            <div class="filter-field">
+                                <label for="filter-group">Agrupar por</label>
+                                <select class="select-filter" id="filter-group" onchange="renderActivities()">
+                                    <option value="">Sem agrupar</option>
+                                    <option value="day">Dia</option>
+                                    <option value="track">Trilha</option>
+                                    <option value="type">Formato</option>
+                                    <option value="room">Local</option>
+                                </select>
                             </div>
                         </div>
                         <div class="filter-foot">
@@ -354,7 +364,7 @@
             <div id="adm-body">
             <div class="grid-2col">
                 <section class="widget-box">
-                    <h3>Cadastrar atividade</h3>
+                    <h3 id="adm-form-title">Cadastrar atividade</h3>
 
                     <label class="form-label" for="adm-title">Título</label>
                     <input type="text" class="form-input" id="adm-title" placeholder="Ex.: Mini-curso de Arquitetura Hexagonal">
@@ -397,6 +407,7 @@
                                 <option value="ORAL_PRESENTATION">Apresentação oral</option>
                                 <option value="POSTER">Pôster</option>
                                 <option value="ROUND_TABLE">Mesa redonda</option>
+                                <option value="PRODUCT">Apresentação de produto</option>
                                 <option value="OTHER">Outro</option>
                             </select>
                         </div>
@@ -416,13 +427,16 @@
                     <label class="check-row" for="adm-requires"><input type="checkbox" id="adm-requires" checked> <span>Controlar inscrição e vagas nesta atividade</span></label>
 
                     <p class="inline-msg" id="adm-activity-msg" aria-live="polite"></p>
-                    <button type="button" class="btn-action btn-primary" onclick="createAdminActivity()">Salvar atividade</button>
+                    <button type="button" class="btn-action btn-primary" id="adm-save" onclick="createAdminActivity()">Salvar atividade</button>
+                    <button type="button" class="btn-action btn-secondary" id="adm-cancel" onclick="resetActivityForm()" hidden>Cancelar edição</button>
                 </section>
 
                 <aside>
                     <section class="widget-box">
                         <h3>Relatórios</h3>
                         <div id="report-summary" class="widget-lead" aria-live="polite">Carregando resumo…</div>
+                        <label class="form-label" for="report-activity">Inscritos de</label>
+                        <select class="form-select" id="report-activity" onchange="loadReportSummary()"><option value="">Evento inteiro</option></select>
                         <div class="report-actions">
                             <button type="button" class="btn-action btn-secondary" data-action="downloadReport" data-path="enrolled" data-ext="csv">Inscritos (CSV)</button>
                             <button type="button" class="btn-action btn-secondary" data-action="downloadReport" data-path="enrolled" data-ext="pdf">Inscritos (PDF)</button>
@@ -457,6 +471,12 @@
                     </section>
                 </aside>
             </div>
+
+            <section class="widget-box section-gap">
+                <h3>Atividades cadastradas</h3>
+                <p class="inline-msg" id="adm-list-msg" aria-live="polite"></p>
+                <div class="table-wrap" id="adm-activities-table"></div>
+            </section>
 
             <section class="widget-box section-gap">
                 <h3>Chamada nominal e correção de presença</h3>
@@ -601,6 +621,21 @@
 
                 <label class="form-label" for="ev-desc">Descrição</label>
                 <textarea class="form-textarea" id="ev-desc" rows="3" placeholder="Objetivo, público e o que o evento oferece"></textarea>
+
+                <div class="form-row-2">
+                    <div>
+                        <label class="form-label" for="ev-modality">Modalidade</label>
+                        <select class="form-select" id="ev-modality">
+                            <option value="IN_PERSON">Presencial</option>
+                            <option value="ONLINE">On-line</option>
+                            <option value="HYBRID">Híbrido</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="form-label" for="ev-place">Local ou link de acesso</label>
+                        <input type="text" class="form-input" id="ev-place" maxlength="255" placeholder="Ex.: Campus central, Auditório A">
+                    </div>
+                </div>
 
                 <div class="form-row-2">
                     <div>

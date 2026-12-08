@@ -18,7 +18,7 @@ flowchart LR
         OUT["Portas de saída<br/>*Repository · SecurityPort · SessionStore<br/>PdfGeneratorPort · QrCodeGeneratorPort · EmailSenderPort"]
     end
     subgraph Dom["Domínio"]
-        MODEL["Event · Activity · Registration · User<br/>FeedbackSurvey · AttendanceRecord · Certificate<br/>Email · Period · ActivityLocation · Speaker"]
+        MODEL["Event · Activity · Registration · User<br/>FeedbackSurvey · AttendanceRecord · Certificate<br/>Email · Period · ActivityLocation · EventVenue · Speaker"]
         POL["Políticas (Strategy)<br/>AttendancePolicy · CertificateEligibilityPolicy"]
         DSV["Serviço de domínio<br/>ConflictValidator"]
     end
@@ -48,7 +48,7 @@ flowchart LR
 
 Pontos que decorrem do desenho:
 
-- O **site e o desktop consomem a mesma API** e só a camada JDBC acessa o banco (RNF-02, RN-18). O desktop **não importa** nenhuma classe de
+- O **site e o desktop consomem a mesma API** e só a camada JDBC acessa o banco (RNF-02, RN-19). O desktop **não importa** nenhuma classe de
   domínio ou de aplicação: tem modelos de visão próprios.
 - A **API não serializa entidades de domínio**: os controllers devolvem DTOs ([`ApiDtos`](../src/main/java/com/eventos/adapters/input/rest/ApiDtos.java))
   e leem requisições tipadas ([`ApiRequests`](../src/main/java/com/eventos/adapters/input/rest/ApiRequests.java)). O contrato JSON pode evoluir sem mexer no modelo.
@@ -79,7 +79,7 @@ Pontos que decorrem do desenho:
 | Regra | Dono |
 |---|---|
 | Abrir inscrição, prazo, capacidade do evento, seleção obrigatória/desabilitada | `Event.assertCanRegister` e `Event.admits` |
-| Vagas da atividade | `Activity.bookSlot`/`assertHasAvailableSlot` (regra) + `ActivityRepository.reserveSlot` (atomicidade no banco) |
+| Vagas da atividade | `Activity.assertHasAvailableSlot` (regra) + `ActivityRepository.reserveSlot` (atomicidade no banco) |
 | Estado da inscrição e acesso à atividade | `Registration` |
 | Conflito de sala e de agenda | `ConflictValidator`, acionado por `Event.addActivity` e pelo serviço de inscrição |
 | Como interpretar uma leitura de QR e qual a situação de presença | `AttendancePolicy` (cada estratégia) |
@@ -106,8 +106,8 @@ assinado pelo `Pbkdf2SecurityAdapter`) → participante autenticado envia o cont
 | Tema | Como |
 |---|---|
 | Senhas | PBKDF2-HMAC-SHA256, 120 000 iterações, sal aleatório de 16 bytes; hashes SHA-256 antigos são aceitos uma vez e migrados no login |
-| Sessão | Token opaco de 256 bits, 8 horas, guardado no servidor (revogável por logout) |
-| Autorização | Sempre no servidor: 401 sem sessão, 403 sem permissão; organizador só gerencia os próprios eventos |
+| Sessão | Token opaco de 256 bits, 8 horas, guardado no servidor (revogado no logout e na troca de perfil) |
+| Autorização | Sempre no servidor: 401 sem sessão, 403 sem permissão; organizador só gerencia os próprios eventos e só vê dados de participantes neles; dados de conta são do titular ou do administrador |
 | Cadastro público | Sempre cria `PARTICIPANT`; organizadores são criados por administradores |
 | QR Code | HMAC-SHA256, validade de 15 minutos, sem dado pessoal; segredo vem de `EVENTOS_QR_SECRET` (ou aleatório por execução) |
 | Entrada | Validada no domínio; JSON inválido, enum desconhecido e datas ruins viram 400 com mensagem clara |

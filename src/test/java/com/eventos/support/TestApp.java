@@ -71,7 +71,7 @@ public final class TestApp implements AutoCloseable {
         OpenPdfGeneratorAdapter pdf = new OpenPdfGeneratorAdapter();
         ZxingQrCodeAdapter qr = new ZxingQrCodeAdapter();
         auth = new AuthServiceImpl(users, security);
-        eventUseCase = new EventServiceImpl(events, activities);
+        eventUseCase = new EventServiceImpl(events, activities, registrations, attendance);
         registrationUseCase = new RegistrationServiceImpl(registrations, events, activities, users);
         attendanceUseCase = new AttendanceServiceImpl(attendance, activities, events, registrations, users, security, qr);
         surveyUseCase = new SurveyServiceImpl(surveys, activities, registrations, attendance, events);

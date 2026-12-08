@@ -106,7 +106,8 @@ public class EventosApplication {
 
         // 4. Casos de uso (portas de entrada) ligados às portas de saída.
         AuthUseCase authUseCase = new AuthServiceImpl(userRepository, securityAdapter);
-        EventUseCase eventUseCase = new EventServiceImpl(eventRepository, activityRepository);
+        EventUseCase eventUseCase = new EventServiceImpl(eventRepository, activityRepository,
+                registrationRepository, attendanceRepository);
         RegistrationUseCase registrationUseCase = new RegistrationServiceImpl(
                 registrationRepository, eventRepository, activityRepository, userRepository);
         AttendanceUseCase attendanceUseCase = new AttendanceServiceImpl(attendanceRepository, activityRepository,

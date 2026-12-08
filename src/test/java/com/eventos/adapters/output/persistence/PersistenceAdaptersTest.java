@@ -42,7 +42,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("Adaptadores de persistência JDBC/H2 (RNF-04, RN-18)")
+@DisplayName("Adaptadores de persistência JDBC/H2 (RNF-04, RN-19)")
 class PersistenceAdaptersTest {
     private static TestApp app;
     private static User organizer;

@@ -18,7 +18,7 @@ import java.util.Objects;
  * (ROO-01, ROO-02, RF-05, RF-14, RN-09).
  *
  * <p>A política de frequência é definida na criação e não pode ser trocada depois: mudar a regra
- * de uma atividade já em andamento alteraria silenciosamente a situação de presença consolidada (RN-16).</p>
+ * de uma atividade já em andamento alteraria silenciosamente a situação de presença consolidada (RN-17).</p>
  */
 public class Activity implements Serializable {
     private final Long id;
@@ -49,7 +49,7 @@ public class Activity implements Serializable {
         }
         this.id = id;
         this.eventId = eventId;
-        this.title = title.trim();
+        this.title = TextRules.limit(title.trim(), 255, "O título da atividade");
         this.description = description != null ? description.trim() : "";
         this.period = period;
         this.location = location;

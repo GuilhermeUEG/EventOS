@@ -8,7 +8,9 @@ import com.eventos.domain.model.AttendanceRecord;
 import com.eventos.domain.model.AttendanceType;
 import com.eventos.domain.model.Email;
 import com.eventos.domain.model.Event;
+import com.eventos.domain.model.EventModality;
 import com.eventos.domain.model.EventStatus;
+import com.eventos.domain.model.EventVenue;
 import com.eventos.domain.model.FeedbackSurvey;
 import com.eventos.domain.model.Period;
 import com.eventos.domain.model.QuestionType;
@@ -32,7 +34,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Dados de demonstração (RNF-04): contas e evento do roteiro dos cenários CA-01 a CA-08 e, de forma
- * opcional, uma base de carga com 500 participantes e 100 atividades para o requisito de desempenho (RNF-08).
+ * opcional, uma base de carga com 500 participantes e 100 atividades para o requisito de desempenho (RNF-10).
  */
 public final class DatabaseSeeder {
     private static final Logger log = LoggerFactory.getLogger(DatabaseSeeder.class);
@@ -99,6 +101,7 @@ public final class DatabaseSeeder {
                 new MinimumAttendancePercentagePolicy(50.0)));
         // Prazo de inscrição até o encerramento do evento, para que a demonstração funcione durante toda a janela.
         simposio.configureRegistration(true, false, eventEnd, Event.DEFAULT_TIME_ZONE);
+        simposio.configureVenue(new EventVenue(EventModality.IN_PERSON, "Campus universitário, Bloco de Tecnologia"));
         simposio = eventRepo.save(simposio);
 
         Activity keynote = actRepo.save(new Activity(null, simposio.getId(),
@@ -164,7 +167,7 @@ public final class DatabaseSeeder {
     }
 
     /**
-     * Base de carga (RNF-08): 500 participantes e 100 atividades em um único evento, cada participante
+     * Base de carga (RNF-10): 500 participantes e 100 atividades em um único evento, cada participante
      * com 3 atividades sem sobreposição e parte deles com presença registrada. Idempotente.
      */
     public static void seedLargeDataset(JdbcUserRepository userRepo,
@@ -187,6 +190,7 @@ public final class DatabaseSeeder {
                 new Period(start, start.plusDays(4).withHour(18)), EventStatus.PUBLISHED, organizer.getId(),
                 null, LOAD_PARTICIPANTS + 100, new MinimumAttendancePercentagePolicy(50.0)));
         congress.configureRegistration(true, false, start.plusDays(4), Event.DEFAULT_TIME_ZONE);
+        congress.configureVenue(new EventVenue(EventModality.IN_PERSON, "Centro de convenções do campus"));
         congress = eventRepo.save(congress);
 
         // 5 dias x 2 turnos x 10 salas = 100 atividades, sem conflito de sala.
@@ -253,6 +257,7 @@ public final class DatabaseSeeder {
                     new Period(start, end), EventStatus.PUBLISHED, juliana.get().getId(), null, 400,
                     new MinimumActivitiesPolicy(1)));
             fair.configureRegistration(true, false, start.minusDays(1), Event.DEFAULT_TIME_ZONE);
+            fair.configureVenue(new EventVenue(EventModality.HYBRID, "Auditório do campus, com transmissão on-line"));
             fair = eventRepo.save(fair);
             actRepo.save(new Activity(null, fair.getId(), "Painel: Carreira e Mercado de Trabalho em TI",
                     "Profissionais de diferentes empresas contam como entraram na área, o que o mercado procura e como se preparar.",
@@ -280,6 +285,7 @@ public final class DatabaseSeeder {
                     new Period(start, end), EventStatus.PUBLISHED, joilson.get().getId(), null, 120,
                     new MinimumAttendancePercentagePolicy(75.0)));
             hack.configureRegistration(true, false, start.minusDays(2), Event.DEFAULT_TIME_ZONE);
+            hack.configureVenue(new EventVenue(EventModality.IN_PERSON, "Laboratórios de informática do campus"));
             hack = eventRepo.save(hack);
             actRepo.save(new Activity(null, hack.getId(), "Abertura, desafios e formação de equipes",
                     "Apresentação das entidades parceiras, dos desafios propostos e das regras; formação das equipes.",

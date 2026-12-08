@@ -18,7 +18,7 @@ public interface SurveyUseCase {
         return checkEvaluationEligibility(userId, activityId).eligible();
     }
 
-    /** Envia a avaliação; a política de anonimato vem do questionário, não do cliente (RN-14). */
+    /** Envia a avaliação; a política de anonimato vem do questionário, não do cliente (RN-15). */
     SurveyResponse submitResponse(Long activityId, Long userId, Map<Long, String> answers);
 
     SurveyResultsDto getConsolidatedResults(Long activityId);

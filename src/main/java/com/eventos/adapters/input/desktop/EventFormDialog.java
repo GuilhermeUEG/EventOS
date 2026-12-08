@@ -6,6 +6,8 @@ import com.eventos.adapters.input.desktop.DesktopModels.PolicyForm;
 import java.awt.Component;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Arrays;
+import javax.swing.JComboBox;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
@@ -18,6 +20,9 @@ import javax.swing.JTextField;
  * ela é alterada pelo botão próprio (que oferece as atividades já cadastradas).
  */
 final class EventFormDialog {
+    /** Valores aceitos pela API, na mesma ordem dos rótulos da caixa de seleção. */
+    private static final String[] MODALITIES = {"IN_PERSON", "ONLINE", "HYBRID"};
+
     private EventFormDialog() {
     }
 
@@ -35,6 +40,8 @@ final class EventFormDialog {
         JCheckBox selectionEnabled = new JCheckBox("Participante escolhe atividades na inscrição", true);
         JCheckBox selectionRequired = new JCheckBox("Escolher ao menos uma atividade é obrigatório", false);
         CertificatePolicyEditor policyEditor = new CertificatePolicyEditor(null);
+        JComboBox<String> modality = new JComboBox<>(new String[]{"Presencial", "On-line", "Híbrido"});
+        JTextField place = new JTextField(30);
 
         if (existing != null) {
             title.setText(existing.title());
@@ -46,6 +53,8 @@ final class EventFormDialog {
             zone.setText(existing.timeZone());
             selectionEnabled.setSelected(existing.activitySelectionEnabled());
             selectionRequired.setSelected(existing.activitySelectionRequired());
+            modality.setSelectedIndex(Math.max(0, Arrays.asList(MODALITIES).indexOf(existing.modality())));
+            place.setText(existing.place());
         } else {
             LocalDateTime base = LocalDateTime.now().plusDays(7).withHour(8).withMinute(0).withSecond(0).withNano(0);
             start.setText(base.format(UiSupport.DISPLAY));
@@ -56,6 +65,8 @@ final class EventFormDialog {
         UiSupport.Form form = new UiSupport.Form();
         form.add("Título:", title);
         form.add("Descrição:", new JScrollPane(description));
+        form.add("Modalidade:", modality);
+        form.add("Local ou link:", place);
         form.add("Início (dd/MM/aaaa HH:mm):", start);
         form.add("Fim (dd/MM/aaaa HH:mm):", end);
         form.add("Capacidade do evento:", capacity);
@@ -82,7 +93,8 @@ final class EventFormDialog {
             }
             return new EventForm(title.getText().trim(), description.getText().trim(), start.getText().trim(),
                     end.getText().trim(), Integer.parseInt(capacity.getText().trim()), deadline.getText().trim(),
-                    zone.getText().trim(), selectionEnabled.isSelected(), selectionRequired.isSelected(), policy);
+                    zone.getText().trim(), selectionEnabled.isSelected(), selectionRequired.isSelected(), policy,
+                    MODALITIES[modality.getSelectedIndex()], place.getText().trim());
         }
     }
 

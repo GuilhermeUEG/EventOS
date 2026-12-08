@@ -4,7 +4,9 @@ import com.eventos.application.ports.output.EventRepository;
 import com.eventos.domain.exceptions.ValidationException;
 import com.eventos.domain.model.ActivityType;
 import com.eventos.domain.model.Event;
+import com.eventos.domain.model.EventModality;
 import com.eventos.domain.model.EventStatus;
+import com.eventos.domain.model.EventVenue;
 import com.eventos.domain.model.Period;
 import com.eventos.domain.policies.CertificateEligibilityPolicy;
 import com.eventos.domain.policies.CertificatePolicyFactory;
@@ -39,8 +41,8 @@ public class JdbcEventRepository implements EventRepository {
                     INSERT INTO events
                     (title, description, start_date, end_date, status, organizer_id, max_capacity,
                      cert_policy_type, cert_policy_param, cert_policy_activities, activity_selection_enabled,
-                     activity_selection_required, registration_deadline, time_zone)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     activity_selection_required, registration_deadline, time_zone, modality, venue)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """;
             try (Connection conn = DatabaseManager.getConnection();
                  PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
@@ -63,6 +65,8 @@ public class JdbcEventRepository implements EventRepository {
                     stmt.setNull(13, java.sql.Types.TIMESTAMP);
                 }
                 stmt.setString(14, event.getTimeZone());
+                stmt.setString(15, event.getVenue().modality().name());
+                stmt.setString(16, event.getVenue().place());
                 stmt.executeUpdate();
                 try (ResultSet rs = stmt.getGeneratedKeys()) {
                     if (rs.next()) {
@@ -71,6 +75,7 @@ public class JdbcEventRepository implements EventRepository {
                                 event.getActivities(), event.getMaxCapacity(), event.getCertificateEligibilityPolicy());
                         saved.configureRegistration(event.isActivitySelectionEnabled(),
                                 event.isActivitySelectionRequired(), event.getRegistrationDeadline(), event.getTimeZone());
+                        saved.configureVenue(event.getVenue());
                         return saved;
                     }
                 }
@@ -84,7 +89,7 @@ public class JdbcEventRepository implements EventRepository {
                 UPDATE events SET title = ?, description = ?, start_date = ?, end_date = ?,
                 status = ?, max_capacity = ?, cert_policy_type = ?, cert_policy_param = ?,
                 cert_policy_activities = ?, activity_selection_enabled = ?, activity_selection_required = ?,
-                registration_deadline = ?, time_zone = ? WHERE id = ?
+                registration_deadline = ?, time_zone = ?, modality = ?, venue = ? WHERE id = ?
                 """;
         try (Connection conn = DatabaseManager.getConnection();
              PreparedStatement stmt = conn.prepareStatement(sql)) {
@@ -105,7 +110,9 @@ public class JdbcEventRepository implements EventRepository {
                 stmt.setNull(12, java.sql.Types.TIMESTAMP);
             }
             stmt.setString(13, event.getTimeZone());
-            stmt.setLong(14, event.getId());
+            stmt.setString(14, event.getVenue().modality().name());
+            stmt.setString(15, event.getVenue().place());
+            stmt.setLong(16, event.getId());
             stmt.executeUpdate();
             return event;
         } catch (SQLException e) {
@@ -214,6 +221,7 @@ public class JdbcEventRepository implements EventRepository {
                 rs.getBoolean("activity_selection_required"),
                 deadline != null ? deadline.toLocalDateTime() : event.getPeriod().getStart(),
                 rs.getString("time_zone") != null ? rs.getString("time_zone") : Event.DEFAULT_TIME_ZONE);
+        event.configureVenue(new EventVenue(EventModality.valueOf(rs.getString("modality")), rs.getString("venue")));
         return event;
     }
 

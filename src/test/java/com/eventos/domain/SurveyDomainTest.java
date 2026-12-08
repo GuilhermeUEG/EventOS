@@ -102,7 +102,7 @@ class SurveyDomainTest {
     }
 
     @Test
-    @DisplayName("a política de anonimato do questionário define como o respondente aparece (RN-14)")
+    @DisplayName("a política de anonimato do questionário define como o respondente aparece (RN-15)")
     void anonymityPolicy() {
         SurveyResponse anonymous = new SurveyResponse(1L, 10L, 5L, 77L, true, Map.of(3L, "ok"), LocalDateTime.now());
         SurveyResponse identified = new SurveyResponse(2L, 10L, 5L, 77L, false, Map.of(3L, "ok"), LocalDateTime.now());

@@ -111,6 +111,18 @@ public class EventOsApiClient {
     }
 
     public ActivityView addActivity(Long eventId, ActivityForm form) {
+        return read(send("POST", "/api/events/" + eventId + "/activities", activityPayload(form)), ActivityView.class);
+    }
+
+    public ActivityView updateActivity(Long activityId, ActivityForm form) {
+        return read(send("PUT", "/api/activities/" + activityId, activityPayload(form)), ActivityView.class);
+    }
+
+    public void removeActivity(Long activityId) {
+        send("DELETE", "/api/activities/" + activityId, null);
+    }
+
+    private Map<String, Object> activityPayload(ActivityForm form) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("title", form.title());
         payload.put("description", form.description());
@@ -125,10 +137,10 @@ public class EventOsApiClient {
         List<Map<String, Object>> speakers = new ArrayList<>();
         for (SpeakerForm s : form.speakers()) {
             speakers.add(Map.of("name", s.name(), "role", s.role() == null ? "" : s.role(),
-                    "bio", s.bio() == null ? "" : s.bio()));
+                    "bio", s.bio() == null ? "" : s.bio(), "photoUrl", s.photoUrl() == null ? "" : s.photoUrl()));
         }
         payload.put("speakers", speakers);
-        return read(send("POST", "/api/events/" + eventId + "/activities", payload), ActivityView.class);
+        return payload;
     }
 
     public List<ActivityView> listActivities(Long eventId) {
@@ -206,7 +218,16 @@ public class EventOsApiClient {
     // ------------------------------------------------------------------ relatórios e certificados
 
     public EnrolledReportView enrolledReport(Long eventId) {
-        return read(send("GET", "/api/reports/enrolled/" + eventId, null), EnrolledReportView.class);
+        return enrolledReport(eventId, null);
+    }
+
+    /** Com {@code activityId}, apenas os inscritos daquela atividade. */
+    public EnrolledReportView enrolledReport(Long eventId, Long activityId) {
+        return read(send("GET", "/api/reports/enrolled/" + eventId + activityQuery(activityId), null), EnrolledReportView.class);
+    }
+
+    private static String activityQuery(Long activityId) {
+        return activityId == null ? "" : "?activityId=" + activityId;
     }
 
     public AttendanceReportView attendanceReport(Long eventId) {
@@ -214,7 +235,11 @@ public class EventOsApiClient {
     }
 
     public byte[] enrolledCsv(Long eventId) {
-        return download("/api/reports/enrolled/" + eventId + "/csv");
+        return enrolledCsv(eventId, null);
+    }
+
+    public byte[] enrolledCsv(Long eventId, Long activityId) {
+        return download("/api/reports/enrolled/" + eventId + "/csv" + activityQuery(activityId));
     }
 
     public byte[] attendanceCsv(Long eventId) {
@@ -222,7 +247,11 @@ public class EventOsApiClient {
     }
 
     public byte[] enrolledPdf(Long eventId) {
-        return download("/api/reports/enrolled/" + eventId + "/pdf");
+        return enrolledPdf(eventId, null);
+    }
+
+    public byte[] enrolledPdf(Long eventId, Long activityId) {
+        return download("/api/reports/enrolled/" + eventId + "/pdf" + activityQuery(activityId));
     }
 
     /** Declaração em PDF para palestrante/apresentador (RF-35). */
@@ -253,6 +282,8 @@ public class EventOsApiClient {
             payload.put("registrationDeadline", form.registrationDeadline());
         }
         payload.put("timeZone", form.timeZone());
+        payload.put("modality", form.modality());
+        payload.put("place", form.place());
         return payload;
     }
 

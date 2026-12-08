@@ -1,5 +1,8 @@
 package com.eventos.adapters.input.rest;
 
+import java.util.stream.Collectors;
+import java.util.Set;
+import java.util.LinkedHashSet;
 import com.eventos.adapters.input.rest.ApiDtos.ActivityResponse;
 import com.eventos.adapters.input.rest.ApiDtos.AttendancePolicyResponse;
 import com.eventos.adapters.input.rest.ApiDtos.AttendanceRecordResponse;
@@ -78,16 +81,20 @@ final class ApiMapper {
                 e.getStatus().name(), e.getStatus().getDescription(), e.getOrganizerId(), e.getMaxCapacity(),
                 certificatePolicy(e.getCertificateEligibilityPolicy()), e.isActivitySelectionEnabled(),
                 e.isActivitySelectionRequired(), e.getRegistrationDeadline(), e.getTimeZone(), e.isEnrollmentOpen(),
-                activities(e.getActivities()));
+                activities(e.getActivities()), e.getVenue().modality().name(),
+                e.getVenue().modality().getDescription(), e.getVenue().place());
     }
 
     static List<EventResponse> events(List<Event> list) {
         return list.stream().map(ApiMapper::event).toList();
     }
 
-    static RegistrationResponse registration(Registration r) {
+    /** @param event evento da inscrição, com a programação carregada */
+    static RegistrationResponse registration(Registration r, Event event) {
+        Set<Long> accessible = event.getActivities().stream().filter(a -> event.admits(r, a))
+                .map(Activity::getId).collect(Collectors.toCollection(LinkedHashSet::new));
         return new RegistrationResponse(r.getId(), r.getEventId(), r.getUserId(), r.getSelectedActivityIds(),
-                r.getRegistrationDate(), r.getStatus().name(), r.getStatus().getDescription(), r.isConfirmed());
+                r.getRegistrationDate(), r.getStatus().name(), r.getStatus().getDescription(), r.isConfirmed(), accessible);
     }
 
     static AttendanceRecordResponse attendanceRecord(AttendanceRecord r) {

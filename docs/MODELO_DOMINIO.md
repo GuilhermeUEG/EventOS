@@ -9,6 +9,7 @@ Complementa o [diagrama arquitetural](ARQUITETURA.md). Tudo aqui está em
 |---|---|
 | Evento | Agregado raiz. Tem período, fuso, estado (rascunho, publicado, em andamento, encerrado, cancelado), capacidade, regras de inscrição e política de certificado. |
 | Atividade | Item da programação (palestra, oficina, apresentação oral, pôster, mesa, outro) em uma sala/trilha, com capacidade, palestrantes e **política de frequência própria**. |
+| Local e modalidade | Onde e como o público participa do evento: presencial, on-line ou híbrido, com endereço ou link opcional (`EventVenue`). |
 | Trilha/espaço | Agrupamento temático ou físico da atividade (`ActivityLocation.spaceOrTrack`). |
 | Pessoa vinculada (`Speaker`) | Palestrante, apresentador ou responsável de uma atividade, com papel e foto opcional. |
 | Inscrição | Vínculo confirmado ou cancelado de um participante com um evento e, quando aplicável, com atividades escolhidas. |
@@ -31,8 +32,13 @@ classDiagram
       -boolean activitySelectionEnabled
       -boolean activitySelectionRequired
       -LocalDateTime registrationDeadline
-      +publish() cancel() finish()
+      -EventVenue venue
+      +publish()
+      +cancel()
+      +finish()
       +addActivity(Activity)
+      +replaceActivity(Activity)
+      +removeActivity(id)
       +assertCanRegister(now, confirmed, selected)
       +admits(Registration, Activity) boolean
       +changeCertificatePolicy(policy)
@@ -44,7 +50,7 @@ classDiagram
       -ActivityType type
       -int maxCapacity
       -int currentEnrollments
-      +bookSlot() releaseSlot()
+      +assertHasAvailableSlot()
       +conflictsWith(Activity) boolean
       +evaluateAttendance(records) AttendanceStatus
       +decideQrMark(records, now) AttendanceDecision
@@ -52,7 +58,9 @@ classDiagram
     class Registration {
       -Set~Long~ selectedActivityIds
       -RegistrationStatus status
-      +selectActivity() removeActivity() cancel()
+      +selectActivity()
+      +removeActivity()
+      +cancel()
       +reconfirm(ids, when) Registration
       +grantsAccessTo(Activity) boolean
     }
@@ -103,6 +111,11 @@ classDiagram
     class ActivityLocation {
       <<valor>>
     }
+    class EventVenue {
+      <<valor>>
+      EventModality modality
+      String place
+    }
     class Email {
       <<valor>>
     }
@@ -120,6 +133,7 @@ classDiagram
 
     Event "1" o-- "*" Activity
     Event --> Period
+    Event --> EventVenue
     Event --> CertificateEligibilityPolicy
     Event ..> ConflictValidator
     Activity --> Period
@@ -147,7 +161,7 @@ diferem em comportamento — diferem em dados e na política de frequência esco
 
 | Classe | O que ela sabe e garante | Colabora com |
 |---|---|---|
-| `Event` | Ciclo de vida e visibilidade; período e fuso; atividades dentro do período e sem conflito de sala; todas as regras de aceitação de inscrição; congelamento da política de certificado | `Activity`, `Registration`, `ConflictValidator`, `CertificateEligibilityPolicy` |
+| `Event` | Ciclo de vida e visibilidade; período e fuso; atividades dentro do período e sem conflito de sala, inclusive ao editar ou remover; local e modalidade; todas as regras de aceitação de inscrição; congelamento da política de certificado | `Activity`, `Registration`, `ConflictValidator`, `CertificateEligibilityPolicy` |
 | `Activity` | Capacidade e vagas; conflitos de sala/horário; situação de presença e decisão sobre leitura de QR (delegadas à política); política imutável | `AttendancePolicy`, `AttendanceRecord` |
 | `Registration` | Estado da inscrição; atividades escolhidas; se dá acesso a uma atividade; reinscrição | `Activity` |
 | `AttendanceRecord` | Registro imutável; quais registros ainda valem após revogações | — |
@@ -170,7 +184,9 @@ diferem em comportamento — diferem em dados e na política de frequência esco
 - Inscrição só em evento publicado, dentro do prazo, abaixo da capacidade e respeitando a regra de seleção (RN-04, RN-05).
 - Vagas nunca ultrapassam a capacidade nem ficam negativas.
 - Inscrição cancelada não aceita escolhas; reinscrição só depois do cancelamento.
-- Política de frequência da atividade não muda depois de criada; política de certificado congela ao encerrar o evento (RN-16).
+- Atividade editada não fica abaixo das vagas ocupadas nem muda o controle de vagas; atividade obrigatória no certificado ou única de um evento publicado não é removida.
+- Textos curtos respeitam o tamanho máximo; modalidade e política de frequência desconhecidas são recusadas.
+- Política de frequência da atividade não muda depois de criada; política de certificado congela ao encerrar o evento (RN-17).
 - Registros de frequência são imutáveis; correção é uma revogação com autor e justificativa (RN-11, RN-12).
 - Pergunta de escolha única tem ao menos duas opções; escala é de 1 a 5; resposta a pergunta inexistente é recusada.
 - Só avalia quem está inscrito, com presença validada, uma única vez, em questionário ativo (RN-13, RN-14).

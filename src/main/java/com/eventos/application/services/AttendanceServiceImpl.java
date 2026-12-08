@@ -198,7 +198,7 @@ public class AttendanceServiceImpl implements AttendanceUseCase {
                 .orElseThrow(() -> new EntityNotFoundException("Evento da atividade não encontrado."));
     }
 
-    /** Horário atual no fuso do evento da atividade (RN-19). */
+    /** Horário atual no fuso do evento da atividade (RN-20). */
     private LocalDateTime eventNow(Activity activity) {
         return eventRepository.findById(activity.getEventId())
                 .map(Event::now)

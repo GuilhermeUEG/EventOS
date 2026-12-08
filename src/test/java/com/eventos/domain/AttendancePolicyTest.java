@@ -114,7 +114,8 @@ class AttendancePolicyTest {
     void factory() {
         assertEquals(CheckInCheckOutPolicy.class, AttendancePolicyFactory.create("checkin_checkout").getClass());
         assertEquals(ManualOnlyPolicy.class, AttendancePolicyFactory.create("MANUAL").getClass());
-        assertEquals(SingleCheckInPolicy.class, AttendancePolicyFactory.create("qualquer").getClass());
+        assertThrows(ValidationException.class, () -> AttendancePolicyFactory.create("qualquer"), "chave desconhecida é recusada");
+        assertEquals(SingleCheckInPolicy.class, AttendancePolicyFactory.create(" ").getClass());
         assertEquals(SingleCheckInPolicy.class, AttendancePolicyFactory.create(null).getClass());
     }
 

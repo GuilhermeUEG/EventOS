@@ -22,7 +22,7 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("API REST: autenticação, autorização no servidor e tratamento de erros (RNF-06, RNF-07, RN-04, RN-17)")
+@DisplayName("API REST: autenticação, autorização no servidor e tratamento de erros (RNF-06, RNF-07, RN-04, RN-18)")
 class ApiSecurityTest {
     private static TestApp app;
     private static ApiTestClient api;
@@ -118,7 +118,7 @@ class ApiSecurityTest {
     }
 
     @Test
-    @DisplayName("organizador só gerencia os próprios eventos; administrador gerencia todos (RN-17)")
+    @DisplayName("organizador só gerencia os próprios eventos; administrador gerencia todos (RN-18)")
     void ownershipIsEnforced() {
         assertEquals(403, api.post("/api/events/" + published.getId() + "/cancel", otherToken, null).status());
         assertEquals(403, api.get("/api/reports/enrolled/" + published.getId(), otherToken).status());
@@ -184,14 +184,15 @@ class ApiSecurityTest {
     }
 
     @Test
-    @DisplayName("participante só acessa os próprios dados; equipe acessa os de qualquer um")
+    @DisplayName("cada um acessa os próprios dados; contas de terceiros só o administrador")
     void selfOrStaff() {
         long mine = participant.getId();
         assertEquals(200, api.get("/api/users/" + mine, participantToken).status());
         assertEquals(403, api.get("/api/users/" + ownerOrg.getId(), participantToken).status());
         assertEquals(403, api.get("/api/registrations/user/" + ownerOrg.getId(), participantToken).status());
         assertEquals(403, api.put("/api/users/" + ownerOrg.getId(), participantToken, Map.of("name", "Hackeado")).status());
-        assertEquals(200, api.get("/api/users/" + mine, ownerToken).status());
+        assertEquals(403, api.get("/api/users/" + mine, ownerToken).status(), "organizador não lê contas alheias");
+        assertEquals(200, api.get("/api/users/" + mine, adminToken).status());
         assertEquals(403, api.put("/api/users/" + mine + "/password", ownerToken,
                 Map.of("currentPassword", TestApp.DEFAULT_PASSWORD, "newPassword", "novasenha")).status(), "ninguém troca senha de terceiros");
     }

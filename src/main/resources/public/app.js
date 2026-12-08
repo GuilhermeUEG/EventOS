@@ -54,7 +54,7 @@ function initials(name) {
 function isLoggedIn() { return Boolean(authToken && activeUser && activeUser.id); }
 function isStaff() { return activeUser.role === 'ORGANIZER' || activeUser.role === 'ADMIN'; }
 function isAdmin() { return activeUser.role === 'ADMIN'; }
-/** RN-17: só o administrador ou o organizador responsável altera o evento (o servidor confere de novo). */
+/** RN-18: só o administrador ou o organizador responsável altera o evento (o servidor confere de novo). */
 function canManageEvent() {
     return isLoggedIn() && isStaff() && Boolean(eventData) && (isAdmin() || eventData.organizerId === activeUser.id);
 }
@@ -478,7 +478,9 @@ function createEventList(ids, detailed) {
                 </button></li>`;
         }).join('') : `<li class="event-picker-empty">${search
             ? `Nenhum evento encontrado para “${escapeHtml(search)}”.`
-            : `Nenhum evento disponível no momento. ${detailed ? noEvents : ''}`}</li>`;
+            : state.mine && !isStaff()
+                ? 'Você ainda não se inscreveu em nenhum evento.'
+                : `Nenhum evento disponível no momento. ${detailed ? noEvents : ''}`}</li>`;
         setText(ids.count, total ? `${items.length} de ${total} ${total === 1 ? 'evento' : 'eventos'}` : '');
         $(ids.more).hidden = items.length >= total;
     };
@@ -521,9 +523,9 @@ function toggleEventPicker(open) {
     panel.hidden = !show;
     $('event-picker-toggle').setAttribute('aria-expanded', String(show));
     if (!show) return;
-    const staff = isLoggedIn() && isStaff();
-    $('event-picker-scope').hidden = !staff;
-    if (!staff && eventPicker.state.mine) eventPicker.setScope(false);
+    // "Meus eventos": os que organizo ou, para participante, aqueles em que me inscrevi (inclusive encerrados).
+    $('event-picker-scope').hidden = !isLoggedIn();
+    if (!isLoggedIn() && eventPicker.state.mine) eventPicker.setScope(false);
     // Cada abertura começa limpa: sem a busca da vez anterior.
     eventPicker.clearSearch();
     $('event-search').focus();
@@ -535,7 +537,8 @@ function renderProgView() {
     const choosing = !eventData;
     $('prog-event').hidden = choosing;
     $('prog-choose').hidden = !choosing;
-    $('choose-scope').hidden = !(isLoggedIn() && isStaff());
+    $('choose-scope').hidden = !isLoggedIn();
+    if (!isLoggedIn() && eventChooser.state.mine) eventChooser.setScope(false);
     syncEventbar();
 }
 
@@ -588,6 +591,12 @@ function confirmedRegistration() {
 function selectedActivityIds() {
     const reg = confirmedRegistration();
     return reg ? (reg.selectedActivityIds || []) : [];
+}
+
+/** Atividades que a inscrição permite frequentar e avaliar, conforme o servidor (RN-05). */
+function accessibleActivityIds() {
+    const reg = confirmedRegistration();
+    return reg ? (reg.accessibleActivityIds || []) : [];
 }
 
 function activityLabel(a) {
@@ -658,7 +667,8 @@ function renderHero() {
     const totalHours = activities.reduce((sum, a) => sum + (a.period.durationHours || 0), 0);
     setText('hero-meta-dates', `${formatDate(eventData.period.start)} • ${totalHours.toFixed(1).replace('.', ',')} h de programação`);
     const rooms = [...new Set(activities.map(a => a.location && a.location.room).filter(Boolean))];
-    setText('hero-meta-rooms', rooms.length ? rooms.slice(0, 2).join(', ') + (rooms.length > 2 ? ` +${rooms.length - 2}` : '') : '—');
+    const roomList = rooms.length ? rooms.slice(0, 2).join(', ') + (rooms.length > 2 ? ` +${rooms.length - 2}` : '') : '';
+    setText('hero-meta-rooms', [eventData.modalityName, eventData.place, roomList].filter(Boolean).join(' • ') || '—');
     setText('hero-meta-rule', eventData.certificatePolicy ? eventData.certificatePolicy.policyDescription : '—');
     setText('hero-meta-capacity', `${eventData.maxCapacity} vagas • inscrição até ${formatDateTime(eventData.registrationDeadline)}`);
 
@@ -837,10 +847,14 @@ function activityActionHtml(a, selected) {
         if (!canManageEvent()) return '<span class="muted">Somente consulta</span>';
         return `<button type="button" class="btn-action btn-secondary btn-sm" data-action="projectActivity" data-id="${id}">Projetar QR Code</button>`;
     }
-    if (selected.includes(a.id)) {
+    if (selected.includes(a.id) && eventData.activitySelectionEnabled) {
         return `<button type="button" class="btn-action btn-secondary btn-sm" data-action="removeFromAgenda" data-id="${id}" title="Remover da minha agenda">Na minha agenda &#10003;</button>`;
     }
-    if (!eventData.activitySelectionEnabled) return '<span class="muted">Escolha de atividades desativada</span>';
+    if (!eventData.activitySelectionEnabled) {
+        return accessibleActivityIds().includes(a.id)
+            ? '<span class="muted">Incluída na sua inscrição</span>'
+            : '<span class="muted">Basta a inscrição no evento</span>';
+    }
     if (!eventData.enrollmentOpen) return '<button type="button" class="btn-action btn-secondary btn-sm" disabled>Inscrições encerradas</button>';
     if (a.requiresRegistration && a.availableSlots <= 0) return '<button type="button" class="btn-action btn-secondary btn-sm" disabled>Lotada</button>';
     return `<button type="button" class="btn-action btn-primary btn-sm" data-action="addToAgenda" data-id="${id}">Adicionar</button>`;
@@ -869,7 +883,7 @@ function openActivityDetail(activityId) {
     let actions = '';
     if (isStaff()) {
         actions = activityActionHtml(a, selected);
-    } else if (selected.includes(a.id)) {
+    } else if (accessibleActivityIds().includes(a.id)) {
         actions = `${activityActionHtml(a, selected)}
             <button type="button" class="btn-action btn-primary btn-sm" data-action="openAttendance">Registrar presença</button>
             <button type="button" class="btn-action btn-secondary btn-sm" data-action="openFeedback" data-id="${id}">Avaliar</button>`;
@@ -900,6 +914,27 @@ function openActivityDetail(activityId) {
     openModal('modal-activity');
 }
 
+/** Chaves de agrupamento da programação (RF-06). */
+const ACTIVITY_GROUPS = {
+    day: a => formatDate(a.period.start),
+    track: a => (a.location && a.location.spaceOrTrack) || 'Geral',
+    type: a => a.typeName || a.type,
+    room: a => (a.location && a.location.room) || 'Sem local'
+};
+
+function groupedHtml(list, groupBy, card) {
+    const keyOf = ACTIVITY_GROUPS[groupBy];
+    if (!keyOf) return list.map(card).join('');
+    const groups = new Map();
+    list.forEach(a => {
+        const key = keyOf(a);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(a);
+    });
+    return [...groups].map(([label, items]) =>
+        `<h3 class="act-group-title">${escapeHtml(label)} <span class="muted">(${items.length})</span></h3>${items.map(card).join('')}`).join('');
+}
+
 function renderActivities() {
     const wrap = $('activities-list-wrap');
     const total = programActivities.length;
@@ -919,15 +954,15 @@ function renderActivities() {
         return;
     }
     const selected = selectedActivityIds();
-    wrap.innerHTML = programActivities
-        .map(a => activityCardHtml(a, activityActionHtml(a, selected), !isStaff() && selected.includes(a.id)))
-        .join('');
+    wrap.innerHTML = groupedHtml(programActivities, $('filter-group').value,
+        a => activityCardHtml(a, activityActionHtml(a, selected), !isStaff() && selected.includes(a.id)));
     updateWidgetAgenda();
 }
 
 // ---------------------------------------------------------------- agenda
+/** Com escolha de atividades, a agenda são as escolhidas; sem escolha, a programação inteira. */
 function myActivities() {
-    const ids = selectedActivityIds();
+    const ids = eventData && !eventData.activitySelectionEnabled ? accessibleActivityIds() : selectedActivityIds();
     return activities.filter(a => ids.includes(a.id)).sort(byStart);
 }
 
@@ -943,13 +978,16 @@ function renderAgenda() {
     setText('widget-agenda-badge', String(mine.length));
     const wrap = $('agenda-list-wrap');
     if (mine.length === 0) {
-        wrap.innerHTML = '<div class="empty-filter-state"><h4>Sua agenda está vazia</h4><p>Escolha atividades na programação para montá-la.</p><button type="button" class="btn-action btn-primary" onclick="showTab(\'prog\')">Ver programação</button></div>';
+        const hint = eventData.activitySelectionEnabled
+            ? 'Escolha atividades na programação para montá-la.'
+            : 'Inscreva-se no evento para ter a programação inteira na sua agenda.';
+        wrap.innerHTML = '<div class="empty-filter-state"><h4>Sua agenda está vazia</h4><p>' + hint + '</p><button type="button" class="btn-action btn-primary" onclick="showTab(\'prog\')">Ver programação</button></div>';
         return;
     }
     wrap.innerHTML = mine.map(a => activityCardHtml(a,
         `<button type="button" class="btn-action btn-primary btn-sm" data-action="openAttendance">Registrar presença</button>
          <button type="button" class="btn-action btn-secondary btn-sm" data-action="openFeedback" data-id="${toId(a.id)}">Avaliar</button>
-         <button type="button" class="btn-action btn-danger btn-sm" data-action="removeFromAgenda" data-id="${toId(a.id)}">Remover</button>`,
+         ${eventData.activitySelectionEnabled ? `<button type="button" class="btn-action btn-danger btn-sm" data-action="removeFromAgenda" data-id="${toId(a.id)}">Remover</button>` : ''}`,
         false)).join('');
 }
 
@@ -1309,6 +1347,8 @@ function openEventForm(editing) {
         $('ev-deadline').value = eventData.registrationDeadline ? toLocalInput(eventData.registrationDeadline) : '';
         $('ev-selection').checked = Boolean(eventData.activitySelectionEnabled);
         $('ev-required').checked = Boolean(eventData.activitySelectionRequired);
+        $('ev-modality').value = eventData.modality || 'IN_PERSON';
+        $('ev-place').value = eventData.place || '';
     } else {
         const day = new Date();
         day.setDate(day.getDate() + 1);
@@ -1321,6 +1361,8 @@ function openEventForm(editing) {
         $('ev-deadline').value = '';
         $('ev-selection').checked = true;
         $('ev-required').checked = false;
+        $('ev-modality').value = 'IN_PERSON';
+        $('ev-place').value = '';
     }
     openModal('modal-event');
 }
@@ -1347,7 +1389,9 @@ async function saveEvent() {
         end: withSeconds(end),
         maxCapacity: capacity,
         activitySelectionEnabled: $('ev-selection').checked,
-        activitySelectionRequired: $('ev-required').checked
+        activitySelectionRequired: $('ev-required').checked,
+        modality: $('ev-modality').value,
+        place: $('ev-place').value.trim()
     };
     if ($('ev-deadline').value) body.registrationDeadline = withSeconds($('ev-deadline').value);
     const editing = editingEventId != null;
@@ -1397,6 +1441,9 @@ async function loadAdminPanel() {
     }
     if (!canManageEvent()) return;
     populateActivitySelectors();
+    if (editingActivityId && !activities.some(a => a.id === editingActivityId)) resetActivityForm();
+    renderAdminActivities();
+    populateReportActivities();
     if (!$('adm-start').value || adminDatesEventId !== eventData.id) {
         adminDatesEventId = eventData.id;
         const base = toLocalInput(eventData.period.start);
@@ -1416,13 +1463,16 @@ async function createAdminActivity() {
     const end = $('adm-end').value;
     if (!title) { setMessage('adm-activity-msg', 'Informe o título da atividade.', 'error'); return; }
     if (!start || !end) { setMessage('adm-activity-msg', 'Informe início e fim da atividade.', 'error'); return; }
+    const editing = activities.find(a => a.id === editingActivityId) || null;
     const speakers = $('adm-speakers').value.split('\n').map(line => line.trim()).filter(Boolean).map(line => {
         const [name, role] = line.split('|').map(part => part.trim());
-        return { name, role: role || 'Palestrante' };
+        // O formulário não mostra biografia nem foto: ao editar, mantém as de quem já estava na atividade.
+        const known = editing && (editing.speakers || []).find(s => s.name === name);
+        return { name, role: role || 'Palestrante', bio: known ? known.bio : '', photoUrl: known ? known.photoUrl : null };
     });
     try {
-        await api(`/api/events/${currentEventId}/activities`, {
-            method: 'POST',
+        await api(editing ? `/api/activities/${editing.id}` : `/api/events/${currentEventId}/activities`, {
+            method: editing ? 'PUT' : 'POST',
             body: {
                 title,
                 description: $('adm-desc').value.trim(),
@@ -1437,32 +1487,117 @@ async function createAdminActivity() {
                 speakers
             }
         });
+        resetActivityForm();
         setMessage('adm-activity-msg', 'Atividade salva. Nenhum conflito de sala foi detectado.', 'success');
-        notify('Atividade cadastrada.', 'success');
-        $('adm-title').value = '';
-        $('adm-desc').value = '';
-        $('adm-speakers').value = '';
+        notify(editing ? 'Atividade atualizada.' : 'Atividade cadastrada.', 'success');
         await loadData();
         updateUI();
         loadAdminPanel();
     } catch (error) {
-        const message = error.status === 409
-            ? 'Conflito de sala: ' + error.message
-            : describeError(error);
+        const message = describeError(error);
         setMessage('adm-activity-msg', message, 'error');
         notify(message, 'error');
     }
+}
+
+// ---------------------------------------------------------------- edição e remoção de atividades
+let editingActivityId = null;
+
+function renderAdminActivities() {
+    const box = $('adm-activities-table');
+    if (!activities.length) {
+        box.innerHTML = '<p class="muted">Nenhuma atividade cadastrada neste evento.</p>';
+        return;
+    }
+    const open = eventData.status !== 'FINISHED' && eventData.status !== 'CANCELLED';
+    box.innerHTML = `<table class="data-table"><thead><tr><th>Atividade</th><th>Quando</th><th>Local</th><th>Vagas</th><th>Ações</th></tr></thead><tbody>${
+        activities.map(a => `<tr>
+            <td>${escapeHtml(a.title)}<small>${escapeHtml(a.typeName || a.type)}</small></td>
+            <td class="mono">${escapeHtml(formatDateTime(a.period.start))}&ndash;${escapeHtml(formatTime(a.period.end))}</td>
+            <td>${escapeHtml(a.location ? a.location.room : '—')}</td>
+            <td class="mono">${escapeHtml(capacityText(a))}</td>
+            <td class="row-actions">${open ? `<button type="button" class="btn-action btn-secondary btn-sm" data-action="editActivity" data-id="${toId(a.id)}">Editar</button>
+                <button type="button" class="btn-action btn-danger btn-sm" data-action="deleteActivity" data-id="${toId(a.id)}">Remover</button>`
+                : '<span class="muted">Programação fechada</span>'}</td>
+        </tr>`).join('')}</tbody></table>`;
+}
+
+function editActivity(activityId) {
+    const a = activities.find(item => item.id === activityId);
+    if (!a) return;
+    editingActivityId = a.id;
+    $('adm-title').value = a.title;
+    $('adm-desc').value = a.description || '';
+    $('adm-room').value = a.location ? a.location.room : '';
+    $('adm-track').value = a.location ? a.location.spaceOrTrack : '';
+    $('adm-start').value = toLocalInput(a.period.start);
+    $('adm-end').value = toLocalInput(a.period.end);
+    $('adm-cap').value = a.maxCapacity;
+    $('adm-type').value = a.type;
+    $('adm-policy').value = a.attendancePolicy.policyKey;
+    $('adm-requires').checked = Boolean(a.requiresRegistration);
+    $('adm-speakers').value = (a.speakers || []).map(s => `${s.name} | ${s.roleInActivity}`).join('\n');
+    // A regra de presença e o controle de vagas não mudam depois de criados.
+    $('adm-policy').disabled = true;
+    $('adm-requires').disabled = true;
+    setText('adm-form-title', 'Editar atividade');
+    setText('adm-save', 'Salvar alterações');
+    $('adm-cancel').hidden = false;
+    setMessage('adm-activity-msg', '');
+    $('adm-title').focus();
+}
+
+function resetActivityForm() {
+    editingActivityId = null;
+    ['adm-title', 'adm-desc', 'adm-speakers'].forEach(id => { $(id).value = ''; });
+    $('adm-policy').disabled = false;
+    $('adm-requires').disabled = false;
+    setText('adm-form-title', 'Cadastrar atividade');
+    setText('adm-save', 'Salvar atividade');
+    $('adm-cancel').hidden = true;
+    setMessage('adm-activity-msg', '');
+}
+
+async function deleteActivity(activityId) {
+    const a = activities.find(item => item.id === activityId);
+    if (!a || !window.confirm(`Remover a atividade "${a.title}"? A ação não pode ser desfeita.`)) return;
+    try {
+        await api(`/api/activities/${activityId}`, { method: 'DELETE' });
+        if (editingActivityId === activityId) resetActivityForm();
+        await loadData();
+        updateUI();
+        loadAdminPanel();
+        setMessage('adm-list-msg', 'Atividade removida.', 'success');
+    } catch (error) {
+        setMessage('adm-list-msg', describeError(error), 'error');
+    }
+}
+
+function populateReportActivities() {
+    const select = $('report-activity');
+    const previous = select.value;
+    select.innerHTML = '<option value="">Evento inteiro</option>'
+        + activities.map(a => `<option value="${toId(a.id)}">${escapeHtml(activityLabel(a))}</option>`).join('');
+    select.value = activities.some(a => String(a.id) === previous) ? previous : '';
+}
+
+function reportActivityQuery() {
+    const activityId = $('report-activity').value;
+    return activityId ? `?activityId=${toId(activityId)}` : '';
 }
 
 async function loadReportSummary() {
     const box = $('report-summary');
     try {
         const [enrolled, attendance] = await Promise.all([
-            api(`/api/reports/enrolled/${currentEventId}`),
+            api(`/api/reports/enrolled/${currentEventId}${reportActivityQuery()}`),
             api(`/api/reports/attendance/${currentEventId}`)
         ]);
         box.innerHTML = `
-            <div>Inscrições confirmadas: <strong>${enrolled.totalEnrolled}</strong> de ${enrolled.eventCapacity} vagas
+            <div>Inscrições confirmadas${enrolled.activityId ? ' na atividade' : ''}: <strong>${enrolled.totalEnrolled}</strong>${
+                    enrolled.activityId
+                        ? (enrolled.activityCapacity ? ` de ${enrolled.activityCapacity} vagas` : '')
+                        : ` de ${enrolled.eventCapacity} vagas`}
                 • canceladas: <strong>${enrolled.totalCancelled}</strong></div>
             <div>Taxa geral de presença: <strong>${attendance.overallAttendanceRate.toFixed(1).replace('.', ',')}%</strong>
                 (${attendance.activitySummaries.length} atividade(s))</div>`;
@@ -1473,7 +1608,10 @@ async function loadReportSummary() {
 
 function downloadReport(dataset) {
     const kind = dataset.path === 'attendance' ? 'frequencia' : 'inscritos';
-    downloadFile(`/api/reports/${dataset.path}/${currentEventId}/${dataset.ext}`, `relatorio_${kind}_${currentEventId}.${dataset.ext}`);
+    const query = dataset.path === 'enrolled' ? reportActivityQuery() : '';
+    const suffix = query ? `_atividade_${toId($('report-activity').value)}` : '';
+    downloadFile(`/api/reports/${dataset.path}/${currentEventId}/${dataset.ext}${query}`,
+        `relatorio_${kind}_${currentEventId}${suffix}.${dataset.ext}`);
 }
 
 function originLabel(origin) {
@@ -1724,14 +1862,15 @@ async function loadUsers() {
 async function saveUserRole(userId) {
     const role = $(`role-sel-${userId}`).value;
     try {
+        const ownRoleChanged = userId === activeUser.id && role !== activeUser.role;
         await api(`/api/users/${userId}/role`, { method: 'PUT', body: { role } });
-        setMessage('users-msg', 'Perfil atualizado.', 'success');
-        if (userId === activeUser.id) {
-            activeUser = await api('/api/auth/me');
-            safeStorage(() => localStorage.setItem('eventos_user', JSON.stringify(activeUser)));
-            updateUI();
-            if (!isAdmin()) showTab('prog');
+        if (ownRoleChanged) {
+            // O servidor encerra as sessões de quem muda de perfil, inclusive a de quem fez a mudança.
+            sessionExpired();
+            setMessage('auth-error', 'Seu perfil mudou. Entre novamente.', 'success');
+            return;
         }
+        setMessage('users-msg', 'Perfil atualizado. A pessoa precisa entrar novamente.', 'success');
     } catch (error) {
         setMessage('users-msg', describeError(error), 'error');
         loadUsers();
@@ -1805,7 +1944,8 @@ async function changePassword() {
 async function openFeedbackModal(activityId) {
     if (!isLoggedIn()) { openAuthModal(); return; }
     if (isStaff()) { notify('Organizadores consultam os resultados no Painel do Organizador.', 'warning'); return; }
-    const pool = myActivities().length ? myActivities() : activities;
+    const mine = activities.filter(a => accessibleActivityIds().includes(a.id));
+    const pool = mine.length ? mine : activities;
     if (!pool.length) { notify('Não há atividade disponível para avaliação neste evento.', 'warning'); return; }
     $('feedback-activity').innerHTML = pool.map(a => `<option value="${toId(a.id)}">${escapeHtml(a.title)}</option>`).join('');
     const chosen = pool.some(a => a.id === activityId) ? activityId : pool[0].id;
@@ -2180,6 +2320,8 @@ const ACTIONS = {
     editEvent: () => openEventForm(true),
     eventLifecycle: d => changeEventLifecycle(d.step),
     openActivity: d => openActivityDetail(toId(d.id)),
+    editActivity: d => editActivity(toId(d.id)),
+    deleteActivity: d => deleteActivity(toId(d.id)),
     openAttendance: () => handleAttendanceClick(),
     projectActivity: d => { $('projector-act-select').value = String(toId(d.id)); openTeacherProjectorModal(); },
     openFeedback: d => openFeedbackModal(toId(d.id)),

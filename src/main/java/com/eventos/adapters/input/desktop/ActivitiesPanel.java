@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
@@ -31,7 +32,8 @@ import javax.swing.table.DefaultTableModel;
 final class ActivitiesPanel extends JPanel implements EventAware {
     private static final String[][] ACTIVITY_TYPES = {
             {"LECTURE", "Palestra"}, {"WORKSHOP", "Oficina / Mini-curso"}, {"ORAL_PRESENTATION", "Apresentação Oral"},
-            {"POSTER", "Sessão de Pôster"}, {"ROUND_TABLE", "Mesa Redonda"}, {"OTHER", "Outro"}};
+            {"POSTER", "Sessão de Pôster"}, {"ROUND_TABLE", "Mesa Redonda"}, {"PRODUCT", "Apresentação de Produto"},
+            {"OTHER", "Outro"}};
     private static final String[][] ATTENDANCE_POLICIES = {
             {"SINGLE_CHECKIN", "Check-in único"}, {"CHECKIN_CHECKOUT", "Entrada e saída"},
             {"MANUAL_ONLY", "Validação manual exclusiva"}};
@@ -66,6 +68,10 @@ final class ActivitiesPanel extends JPanel implements EventAware {
             "ID", "Título", "Tipo", "Início", "Fim", "Sala", "Trilha", "Vagas", "Frequência", "Palestrantes");
     private final JTable listTable = UiSupport.table(listModel);
     private List<ActivityView> shownActivities = List.of();
+    /** Atividade carregada no formulário para edição; {@code null} quando o formulário cadastra uma nova. */
+    private ActivityView editing;
+    private final JButton saveButton = UiSupport.button("Adicionar atividade", this::saveActivity);
+    private final JButton cancelEditButton = UiSupport.button("Cancelar edição", this::resetForm);
 
     ActivitiesPanel(AppContext ctx) {
         super(new BorderLayout(8, 8));
@@ -75,7 +81,9 @@ final class ActivitiesPanel extends JPanel implements EventAware {
         add(UiSupport.toolbar(new JLabel("Evento:"), eventCombo,
                 UiSupport.button("Atualizar lista", this::reloadList)), BorderLayout.NORTH);
         eventCombo.addActionListener(e -> {
-            if (!loading) reloadList();
+            if (loading) return;
+            if (editing != null) resetForm();
+            reloadList();
         });
 
         JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildForm(), buildList());
@@ -119,7 +127,8 @@ final class ActivitiesPanel extends JPanel implements EventAware {
                     int row = speakersTable.getSelectedRow();
                     if (row >= 0) speakersModel.removeRow(row);
                 })));
-        form.addWide(UiSupport.button("Adicionar atividade", this::addActivity));
+        cancelEditButton.setVisible(false);
+        form.addWide(UiSupport.toolbar(saveButton, cancelEditButton));
         JScrollPane scroll = new JScrollPane(form);
         scroll.setBorder(javax.swing.BorderFactory.createTitledBorder("Nova atividade"));
         return scroll;
@@ -128,7 +137,10 @@ final class ActivitiesPanel extends JPanel implements EventAware {
     private JPanel buildList() {
         fType.addItem("(todos)");
         for (String[] t : ACTIVITY_TYPES) fType.addItem(t[1]);
-        JPanel filters = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 4));
+        // Duas linhas fixas: uma única linha com quebra automática escondia os últimos filtros.
+        JPanel firstRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 4));
+        JPanel secondRow = new JPanel(new java.awt.FlowLayout(java.awt.FlowLayout.LEFT, 6, 4));
+        JPanel filters = firstRow;
         filters.add(new JLabel("Data (aaaa-mm-dd):"));
         filters.add(fDate);
         filters.add(new JLabel("Início de:"));
@@ -137,6 +149,7 @@ final class ActivitiesPanel extends JPanel implements EventAware {
         filters.add(fTo);
         filters.add(new JLabel("Trilha:"));
         filters.add(fTrack);
+        filters = secondRow;
         filters.add(new JLabel("Tipo:"));
         filters.add(fType);
         filters.add(new JLabel("Sala:"));
@@ -147,15 +160,21 @@ final class ActivitiesPanel extends JPanel implements EventAware {
         filters.add(UiSupport.button("Limpar", this::clearFilters));
 
         JPanel panel = new JPanel(new BorderLayout(4, 4));
-        panel.add(filters, BorderLayout.NORTH);
+        JPanel rows = new JPanel(new java.awt.GridLayout(2, 1));
+        rows.add(firstRow);
+        rows.add(secondRow);
+        panel.add(rows, BorderLayout.NORTH);
         panel.add(new JScrollPane(listTable), BorderLayout.CENTER);
-        panel.add(UiSupport.toolbar(UiSupport.button("Declaração de palestrante…", this::issueSpeakerDeclaration)), BorderLayout.SOUTH);
+        panel.add(UiSupport.toolbar(UiSupport.button("Editar selecionada", this::editSelected),
+                UiSupport.button("Remover selecionada", this::removeSelected),
+                UiSupport.button("Declaração de palestrante…", this::issueSpeakerDeclaration)), BorderLayout.SOUTH);
         panel.setBorder(javax.swing.BorderFactory.createTitledBorder("Programação"));
         return panel;
     }
 
     @Override
     public void onEventsLoaded(List<EventView> events) {
+        if (editing != null) resetForm();
         loading = true;
         try {
             Combos.fillEvents(eventCombo, events);
@@ -173,6 +192,69 @@ final class ActivitiesPanel extends JPanel implements EventAware {
         for (JTextField f : new JTextField[]{fDate, fFrom, fTo, fTrack, fRoom, fSearch}) f.setText("");
         fType.setSelectedIndex(0);
         reloadList();
+    }
+
+    private ActivityView selectedActivity() {
+        int viewRow = listTable.getSelectedRow();
+        if (viewRow < 0) {
+            ctx.warn("Selecione uma atividade na lista.");
+            return null;
+        }
+        return shownActivities.get(listTable.convertRowIndexToModel(viewRow));
+    }
+
+    private void editSelected() {
+        ActivityView activity = selectedActivity();
+        if (activity == null) return;
+        editing = activity;
+        title.setText(activity.title());
+        title.setCaretPosition(0);
+        description.setText(activity.description());
+        start.setText(UiSupport.dateTime(activity.period().start()));
+        end.setText(UiSupport.dateTime(activity.period().end()));
+        room.setText(activity.location().room());
+        track.setText(activity.location().spaceOrTrack());
+        capacity.setText(String.valueOf(activity.maxCapacity()));
+        type.setSelectedIndex(indexOf(ACTIVITY_TYPES, activity.type()));
+        policy.setSelectedIndex(indexOf(ATTENDANCE_POLICIES, activity.attendancePolicy().policyKey()));
+        requiresRegistration.setSelected(activity.requiresRegistration());
+        speakersModel.setRowCount(0);
+        for (SpeakerView s : activity.speakers()) speakersModel.addRow(new Object[]{s.name(), s.roleInActivity()});
+        // A regra de presença e o controle de vagas não mudam depois de criados.
+        policy.setEnabled(false);
+        requiresRegistration.setEnabled(false);
+        saveButton.setText("Salvar alterações");
+        cancelEditButton.setVisible(true);
+    }
+
+    private static int indexOf(String[][] options, String key) {
+        for (int i = 0; i < options.length; i++) {
+            if (options[i][0].equals(key)) return i;
+        }
+        return 0;
+    }
+
+    private void resetForm() {
+        editing = null;
+        title.setText("");
+        description.setText("");
+        speakersModel.setRowCount(0);
+        speakersModel.addRow(new Object[]{"", "Palestrante"});
+        policy.setEnabled(true);
+        requiresRegistration.setEnabled(true);
+        saveButton.setText("Adicionar atividade");
+        cancelEditButton.setVisible(false);
+    }
+
+    private void removeSelected() {
+        ActivityView activity = selectedActivity();
+        if (activity == null || !ctx.confirm("Remover a atividade \"" + activity.title() + "\"? A ação não pode ser desfeita.")) {
+            return;
+        }
+        ctx.run("Removendo atividade", () -> {
+            ctx.client().removeActivity(activity.id());
+            return activity;
+        }, removed -> ctx.refreshAll());
     }
 
     private void reloadList() {
@@ -199,12 +281,8 @@ final class ActivitiesPanel extends JPanel implements EventAware {
 
     /** Gera a declaração em PDF da pessoa vinculada à atividade selecionada, com o papel exercido (RF-35). */
     private void issueSpeakerDeclaration() {
-        int viewRow = listTable.getSelectedRow();
-        if (viewRow < 0) {
-            ctx.warn("Selecione uma atividade na lista.");
-            return;
-        }
-        ActivityView activity = shownActivities.get(listTable.convertRowIndexToModel(viewRow));
+        ActivityView activity = selectedActivity();
+        if (activity == null) return;
         List<SpeakerView> people = activity.speakers();
         if (people.isEmpty()) {
             ctx.warn("Esta atividade não tem palestrantes ou apresentadores cadastrados.");
@@ -223,7 +301,7 @@ final class ActivitiesPanel extends JPanel implements EventAware {
                 bytes -> UiSupport.saveFile(ctx, "declaracao_" + person.name().replaceAll("[^A-Za-z0-9]+", "_") + ".pdf", bytes));
     }
 
-    private void addActivity() {
+    private void saveActivity() {
         EventView event = selectedEvent();
         if (event == null) {
             ctx.warn("Selecione um evento.");
@@ -239,17 +317,23 @@ final class ActivitiesPanel extends JPanel implements EventAware {
         for (int i = 0; i < speakersModel.getRowCount(); i++) {
             String name = String.valueOf(speakersModel.getValueAt(i, 0)).trim();
             if (name.isEmpty()) continue;
-            speakers.add(new SpeakerForm(name, String.valueOf(speakersModel.getValueAt(i, 1)).trim(), ""));
+            // A tabela não mostra biografia nem foto: ao editar, mantém as de quem já estava na atividade.
+            SpeakerView known = editing == null ? null : editing.speakers().stream()
+                    .filter(s -> s.name().equals(name)).findFirst().orElse(null);
+            speakers.add(new SpeakerForm(name, String.valueOf(speakersModel.getValueAt(i, 1)).trim(),
+                    known == null ? "" : known.bio(), known == null ? null : known.photoUrl()));
         }
         ActivityForm form = new ActivityForm(title.getText().trim(), description.getText().trim(),
                 start.getText().trim(), end.getText().trim(), room.getText().trim(), track.getText().trim(),
                 Integer.parseInt(capacity.getText().trim()), ACTIVITY_TYPES[type.getSelectedIndex()][0],
                 ATTENDANCE_POLICIES[policy.getSelectedIndex()][0], requiresRegistration.isSelected(), speakers);
-        ctx.run("Adicionando atividade", () -> ctx.client().addActivity(event.id(), form), created -> {
-            title.setText("");
-            description.setText("");
-            ctx.refreshAll();
-        });
+        ActivityView target = editing;
+        ctx.run(target == null ? "Adicionando atividade" : "Salvando atividade",
+                () -> target == null ? ctx.client().addActivity(event.id(), form) : ctx.client().updateActivity(target.id(), form),
+                saved -> {
+                    resetForm();
+                    ctx.refreshAll();
+                });
     }
 
     private String validateForm() {

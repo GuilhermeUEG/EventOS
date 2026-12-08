@@ -1,6 +1,7 @@
 package com.eventos.adapters.input.desktop;
 
 import com.eventos.adapters.input.desktop.DesktopModels.ActivitySummary;
+import com.eventos.adapters.input.desktop.DesktopModels.ActivityView;
 import com.eventos.adapters.input.desktop.DesktopModels.AttendanceReportView;
 import com.eventos.adapters.input.desktop.DesktopModels.EligibilityView;
 import com.eventos.adapters.input.desktop.DesktopModels.EnrolledParticipant;
@@ -9,6 +10,7 @@ import com.eventos.adapters.input.desktop.DesktopModels.EventView;
 import com.eventos.adapters.input.desktop.DesktopModels.ParticipantAttendanceRow;
 import java.awt.BorderLayout;
 import java.awt.Font;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import javax.swing.JComboBox;
@@ -26,6 +28,9 @@ final class ReportsPanel extends JPanel implements EventAware {
     private final AppContext ctx;
     private final JComboBox<EventView> eventCombo = new JComboBox<>();
     private final JComboBox<EnrolledParticipant> participantCombo = new JComboBox<>();
+    /** Recorte do relatório de inscritos: o primeiro item é o evento inteiro. */
+    private final JComboBox<String> activityCombo = new JComboBox<>();
+    private List<Long> activityIds = new ArrayList<>();
     private final JTextArea preview = new JTextArea();
     private boolean loading;
 
@@ -36,16 +41,17 @@ final class ReportsPanel extends JPanel implements EventAware {
         preview.setEditable(false);
         preview.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 12));
         eventCombo.addActionListener(e -> {
-            if (!loading) loadEnrolledPreview();
+            if (!loading) loadActivities();
         });
 
         JPanel top = new JPanel(new java.awt.GridLayout(0, 1));
         top.add(UiSupport.toolbar(new JLabel("Evento:"), eventCombo,
+                new JLabel("Inscritos de:"), activityCombo,
                 UiSupport.button("Ver inscritos", this::loadEnrolledPreview),
                 UiSupport.button("Ver frequência", this::loadAttendancePreview)));
         top.add(UiSupport.toolbar(new JLabel("Exportar:"),
-                UiSupport.button("Inscritos (CSV)", () -> export("inscritos", ".csv", c -> c.enrolledCsv(eventId()))),
-                UiSupport.button("Inscritos (PDF)", () -> export("inscritos", ".pdf", c -> c.enrolledPdf(eventId()))),
+                UiSupport.button("Inscritos (CSV)", () -> export("inscritos", ".csv", c -> c.enrolledCsv(eventId(), activityId()))),
+                UiSupport.button("Inscritos (PDF)", () -> export("inscritos", ".pdf", c -> c.enrolledPdf(eventId(), activityId()))),
                 UiSupport.button("Frequência (CSV)", () -> export("frequencia", ".csv", c -> c.attendanceCsv(eventId()))),
                 UiSupport.button("Frequência (PDF)", () -> export("frequencia", ".pdf", c -> c.attendancePdf(eventId())))));
         top.add(UiSupport.toolbar(new JLabel("Certificado — participante:"), participantCombo,
@@ -67,7 +73,34 @@ final class ReportsPanel extends JPanel implements EventAware {
         } finally {
             loading = false;
         }
+        loadActivities();
+    }
+
+    private Long activityId() {
+        int index = activityCombo.getSelectedIndex();
+        return index <= 0 || index > activityIds.size() ? null : activityIds.get(index - 1);
+    }
+
+    private void loadActivities() {
+        fillActivityCombo(List.of());
+        Long eventId = eventId();
+        if (eventId != null) {
+            ctx.run("Carregando atividades", () -> ctx.client().listActivities(eventId), activities -> {
+                // Resposta atrasada de um evento que já não está selecionado é descartada.
+                if (eventId.equals(eventId())) fillActivityCombo(activities);
+            });
+        }
         loadEnrolledPreview();
+    }
+
+    private void fillActivityCombo(List<ActivityView> activities) {
+        activityCombo.removeAllItems();
+        activityCombo.addItem("Evento inteiro");
+        activityIds = new ArrayList<>();
+        for (ActivityView activity : activities) {
+            activityIds.add(activity.id());
+            activityCombo.addItem(activity.title());
+        }
     }
 
     private Long eventId() {
@@ -89,20 +122,31 @@ final class ReportsPanel extends JPanel implements EventAware {
             preview.setText("");
             return;
         }
-        ctx.run("Carregando relatório de inscritos", () -> ctx.client().enrolledReport(eventId), this::showEnrolled);
+        Long activityId = activityId();
+        ctx.run("Carregando relatório de inscritos", () -> ctx.client().enrolledReport(eventId, activityId), this::showEnrolled);
     }
 
     private void showEnrolled(EnrolledReportView r) {
         participantCombo.removeAllItems();
         StringBuilder sb = new StringBuilder();
         sb.append("RELATÓRIO DE INSCRITOS — ").append(r.eventTitle()).append('\n');
+        if (r.activityId() != null) sb.append("Atividade: ").append(r.activityTitle()).append('\n');
+        Object capacity = r.activityId() == null ? r.eventCapacity()
+                : r.activityCapacity() == null ? "sem controle" : r.activityCapacity();
         sb.append("Confirmadas: ").append(r.totalEnrolled()).append("  |  Canceladas: ").append(r.totalCancelled())
-                .append("  |  Capacidade: ").append(r.eventCapacity()).append("\n\n");
+                .append("  |  Capacidade: ").append(capacity).append("\n\n");
         sb.append(String.format("%-4s %-28s %-34s %-12s %-17s %s%n", "ID", "Nome", "E-mail", "Situação", "Inscrição", "Atividades"));
         for (EnrolledParticipant p : r.participants()) {
             sb.append(String.format("%-4s %-28s %-34s %-12s %-17s %d%n", p.userId(), cut(p.name(), 28), cut(p.email(), 34),
                     p.status(), UiSupport.dateTime(p.registrationDate()), p.selectedActivitiesCount()));
             participantCombo.addItem(p);
+        }
+        if (r.activityId() == null && r.activityTotals() != null) {
+            sb.append("\nConfirmados por atividade\n");
+            for (var total : r.activityTotals()) {
+                sb.append(String.format("%-52s %d%s%n", cut(total.title(), 52), total.enrolled(),
+                        total.capacity() == null ? "" : " de " + total.capacity()));
+            }
         }
         preview.setText(sb.toString());
         preview.setCaretPosition(0);

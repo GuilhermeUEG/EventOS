@@ -27,7 +27,7 @@ public class User implements Serializable {
             throw new ValidationException("Senha/Hash é obrigatória.");
         }
         this.id = id;
-        this.name = name.trim();
+        this.name = TextRules.limit(name.trim(), 255, "O nome do usuário");
         this.email = email;
         this.passwordHash = passwordHash;
         this.role = role != null ? role : UserRole.PARTICIPANT;
@@ -62,7 +62,7 @@ public class User implements Serializable {
         if (newName == null || newName.trim().isEmpty()) {
             throw new ValidationException("O novo nome não pode ser vazio.");
         }
-        this.name = newName.trim();
+        this.name = TextRules.limit(newName.trim(), 255, "O nome do usuário");
     }
 
     public void changePassword(String newPasswordHash) {

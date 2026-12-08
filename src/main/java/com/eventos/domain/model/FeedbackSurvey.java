@@ -30,7 +30,7 @@ public class FeedbackSurvey implements Serializable {
         }
         this.id = id;
         this.activityId = activityId;
-        this.title = title.trim();
+        this.title = TextRules.limit(title.trim(), 255, "O título do questionário");
         this.questions = new ArrayList<>(questions);
         this.active = active;
         this.anonymousResponses = anonymousResponses;
@@ -68,7 +68,7 @@ public class FeedbackSurvey implements Serializable {
         this.active = false;
     }
 
-    /** Texto exibido ao participante antes do envio (RN-14). */
+    /** Texto exibido ao participante antes do envio (RN-15). */
     public String identificationNotice() {
         return anonymousResponses
                 ? "As respostas deste questionário são anônimas: o organizador não verá quem respondeu."

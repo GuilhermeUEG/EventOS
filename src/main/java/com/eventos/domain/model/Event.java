@@ -18,7 +18,7 @@ import java.util.Set;
 /**
  * Agregado raiz do evento: estado, programação e regras de inscrição (ROO-01, ROO-02, RF-04, RF-12 a RF-15, RN-04, RN-05).
  *
- * <p>As datas do evento e de suas atividades são horários locais do fuso do próprio evento (RN-19);
+ * <p>As datas do evento e de suas atividades são horários locais do fuso do próprio evento (RN-20);
  * o "agora" usado nas regras de prazo vem de {@link #now()}, sempre no fuso do evento.</p>
  */
 public class Event implements Serializable {
@@ -37,6 +37,7 @@ public class Event implements Serializable {
     private boolean activitySelectionRequired;
     private LocalDateTime registrationDeadline;
     private String timeZone;
+    private EventVenue venue;
 
     public Event(Long id, String title, String description, Period period,
                  EventStatus status, Long organizerId, List<Activity> activities,
@@ -48,7 +49,7 @@ public class Event implements Serializable {
             throw new ValidationException("Período do evento é obrigatório.");
         }
         this.id = id;
-        this.title = title.trim();
+        this.title = TextRules.limit(title.trim(), 255, "O título do evento");
         this.description = description != null ? description.trim() : "";
         this.period = period;
         this.status = status != null ? status : EventStatus.DRAFT;
@@ -62,6 +63,7 @@ public class Event implements Serializable {
         this.activitySelectionRequired = false;
         this.registrationDeadline = period.getStart();
         this.timeZone = DEFAULT_TIME_ZONE;
+        this.venue = EventVenue.unspecified();
     }
 
     public Long getId() {
@@ -116,11 +118,15 @@ public class Event implements Serializable {
         return timeZone;
     }
 
+    public EventVenue getVenue() {
+        return venue;
+    }
+
     public ZoneId zoneId() {
         return ZoneId.of(timeZone);
     }
 
-    /** Horário atual no fuso do evento (RN-19). */
+    /** Horário atual no fuso do evento (RN-20). */
     public LocalDateTime now() {
         return LocalDateTime.now(zoneId());
     }
@@ -129,7 +135,7 @@ public class Event implements Serializable {
 
     /**
      * Troca a política de certificado. Depois do encerramento ela fica congelada, para que
-     * certificados futuros não sigam regra diferente da vigente durante o evento (RN-16).
+     * certificados futuros não sigam regra diferente da vigente durante o evento (RN-17).
      */
     public void changeCertificatePolicy(CertificateEligibilityPolicy policy) {
         if (policy == null) {
@@ -138,7 +144,22 @@ public class Event implements Serializable {
         if (status == EventStatus.FINISHED || status == EventStatus.CANCELLED) {
             throw new BusinessRuleException("A política de certificado não pode mudar em evento encerrado ou cancelado.");
         }
+        assertRequiredActivitiesBelongToEvent(policy);
         this.certificateEligibilityPolicy = policy;
+    }
+
+    /** Uma regra de certificado só pode exigir atividades que estão na programação deste evento. */
+    public void assertRequiredActivitiesBelongToEvent(CertificateEligibilityPolicy policy) {
+        for (Long required : policy.spec().activityIds()) {
+            if (activities.stream().noneMatch(a -> Objects.equals(a.getId(), required))) {
+                throw new ValidationException("A atividade " + required + " não pertence a este evento.");
+            }
+        }
+    }
+
+    /** Local e modalidade do evento; a edição de um evento encerrado já é barrada por {@link #updateDetails}. */
+    public void configureVenue(EventVenue venue) {
+        this.venue = venue != null ? venue : EventVenue.unspecified();
     }
 
     public void configureRegistration(boolean selectionEnabled, boolean selectionRequired,
@@ -167,6 +188,8 @@ public class Event implements Serializable {
         if (this.status == EventStatus.FINISHED || this.status == EventStatus.CANCELLED) {
             throw new BusinessRuleException("Não é permitido editar evento encerrado ou cancelado.");
         }
+        String revisedTitle = newTitle == null || newTitle.trim().isEmpty()
+                ? this.title : TextRules.limit(newTitle.trim(), 255, "O título do evento");
         if (newPeriod != null) {
             for (Activity activity : activities) {
                 if (!activity.getPeriod().isWithin(newPeriod)) {
@@ -179,7 +202,7 @@ public class Event implements Serializable {
             }
             this.period = newPeriod;
         }
-        if (newTitle != null && !newTitle.trim().isEmpty()) this.title = newTitle.trim();
+        this.title = revisedTitle;
         if (newDescription != null) this.description = newDescription.trim();
         if (newCapacity > 0) this.maxCapacity = newCapacity;
     }
@@ -286,9 +309,62 @@ public class Event implements Serializable {
 
     public void addActivity(Activity activity) {
         if (activity == null) throw new ValidationException("Atividade não pode ser nula.");
+        assertProgramEditable();
+        assertFitsProgram(activity);
+        if (this.id != null) {
+            activity.assignToEvent(this.id);
+        }
+        this.activities.add(activity);
+    }
+
+    /**
+     * Substitui uma atividade pela versão revisada, de mesmo identificador. A regra de frequência e o controle
+     * de vagas não mudam depois de criados, para não reinterpretar presenças e inscrições já feitas (RN-17).
+     */
+    public void replaceActivity(Activity revised) {
+        if (revised == null) throw new ValidationException("Atividade não pode ser nula.");
+        assertProgramEditable();
+        Activity current = requireActivity(revised.getId());
+        if (!current.getAttendancePolicy().getPolicyKey().equals(revised.getAttendancePolicy().getPolicyKey())) {
+            throw new BusinessRuleException("A regra de frequência não pode mudar depois que a atividade foi criada.");
+        }
+        if (current.isRequiresRegistration() != revised.isRequiresRegistration()) {
+            throw new BusinessRuleException("O controle de inscrição e vagas não pode mudar depois que a atividade foi criada.");
+        }
+        if (revised.isRequiresRegistration() && revised.getMaxCapacity() < current.getCurrentEnrollments()) {
+            throw new BusinessRuleException("A capacidade não pode ficar menor que as " + current.getCurrentEnrollments()
+                    + " vagas já ocupadas.");
+        }
+        assertFitsProgram(revised);
+        activities.set(activities.indexOf(current), revised);
+    }
+
+    /** Retira uma atividade da programação, preservando a regra de certificado e o evento já publicado. */
+    public void removeActivity(Long activityId) {
+        assertProgramEditable();
+        Activity current = requireActivity(activityId);
+        if (certificateEligibilityPolicy.spec().activityIds().contains(activityId)) {
+            throw new BusinessRuleException("A atividade '" + current.getTitle()
+                    + "' é obrigatória para o certificado; altere o critério antes de removê-la.");
+        }
+        if (isPubliclyVisible() && activities.size() == 1) {
+            throw new BusinessRuleException("Um evento publicado precisa de ao menos uma atividade na programação.");
+        }
+        activities.remove(current);
+    }
+
+    private void assertProgramEditable() {
         if (this.status == EventStatus.FINISHED || this.status == EventStatus.CANCELLED) {
             throw new BusinessRuleException("Não é possível alterar a programação de evento encerrado ou cancelado.");
         }
+    }
+
+    private Activity requireActivity(Long activityId) {
+        return activities.stream().filter(a -> Objects.equals(a.getId(), activityId)).findFirst()
+                .orElseThrow(() -> new BusinessRuleException("A atividade não faz parte da programação deste evento."));
+    }
+
+    private void assertFitsProgram(Activity activity) {
         if (this.id != null && activity.getEventId() != null && !activity.getEventId().equals(this.id)) {
             throw new BusinessRuleException("A atividade pertence a outro evento.");
         }
@@ -298,11 +374,6 @@ public class Event implements Serializable {
         }
         // Invariante: nenhuma sala pode ter duas atividades ao mesmo tempo (RF-07, RN-07)
         ConflictValidator.validateActivityRoomConflict(activity, this.activities);
-
-        if (this.id != null) {
-            activity.assignToEvent(this.id);
-        }
-        this.activities.add(activity);
     }
 
     public double calculateTotalHours() {

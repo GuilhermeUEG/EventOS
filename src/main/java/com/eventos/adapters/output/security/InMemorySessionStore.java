@@ -46,4 +46,9 @@ public class InMemorySessionStore implements SessionStore {
     public void revoke(String token) {
         if (token != null) sessions.remove(token);
     }
+
+    @Override
+    public void revokeAllFor(Long userId) {
+        sessions.values().removeIf(session -> session.userId().equals(userId));
+    }
 }

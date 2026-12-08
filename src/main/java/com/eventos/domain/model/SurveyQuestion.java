@@ -29,7 +29,7 @@ public class SurveyQuestion implements Serializable {
         }
         type.validateDefinition(cleanOptions);
         this.id = id;
-        this.questionText = questionText.trim();
+        this.questionText = TextRules.limit(questionText.trim(), 500, "O enunciado da questão");
         this.type = type;
         this.options = cleanOptions;
         this.required = required;

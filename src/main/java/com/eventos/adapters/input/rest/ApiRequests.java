@@ -34,12 +34,13 @@ public final class ApiRequests {
 
     public record CreateEvent(String title, String description, String start, String end, Integer maxCapacity,
                               Boolean activitySelectionEnabled, Boolean activitySelectionRequired,
-                              String registrationDeadline, String timeZone, CertificatePolicy certificatePolicy) {
+                              String registrationDeadline, String timeZone, CertificatePolicy certificatePolicy,
+                              String modality, String place) {
     }
 
     public record UpdateEvent(String title, String description, String start, String end, Integer maxCapacity,
                               Boolean activitySelectionEnabled, Boolean activitySelectionRequired,
-                              String registrationDeadline, String timeZone) {
+                              String registrationDeadline, String timeZone, String modality, String place) {
     }
 
     public record Speaker(String name, String role, String bio, String photoUrl) {

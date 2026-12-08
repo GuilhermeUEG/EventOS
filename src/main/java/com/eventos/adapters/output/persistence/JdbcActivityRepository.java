@@ -1,6 +1,7 @@
 package com.eventos.adapters.output.persistence;
 
 import com.eventos.application.ports.output.ActivityRepository;
+import com.eventos.domain.exceptions.BusinessRuleException;
 import com.eventos.domain.model.Activity;
 import com.eventos.domain.model.ActivityLocation;
 import com.eventos.domain.model.ActivityType;
@@ -23,42 +24,69 @@ import java.util.stream.Collectors;
 
 public class JdbcActivityRepository implements ActivityRepository {
 
+    /**
+     * Grava a atividade e os palestrantes em uma única transação: ou entra tudo, ou nada. Na atualização, a
+     * contagem de vagas ocupadas não é regravada, para não apagar reservas feitas enquanto se editava.
+     */
     @Override
     public Activity save(Activity activity) {
-        if (activity.getId() == null) {
-            String sql = "INSERT INTO activities (event_id, title, description, start_date, end_date, room, space_or_track, capacity, current_enrollments, type, attendance_policy, requires_registration) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
-            try (Connection conn = DatabaseManager.getConnection();
-                 PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-                stmt.setLong(1, activity.getEventId());
-                bindCommonFields(stmt, activity, 2);
-                stmt.executeUpdate();
-                try (ResultSet rs = stmt.getGeneratedKeys()) {
-                    if (rs.next()) {
-                        long actId = rs.getLong(1);
-                        saveSpeakers(conn, actId, activity.getSpeakers());
-                        return findById(actId).orElse(activity);
-                    }
-                }
-            } catch (SQLException e) {
-                throw new IllegalStateException("Erro ao inserir atividade: " + e.getMessage(), e);
+        try (Connection conn = DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                long id = activity.getId() == null ? insert(conn, activity) : update(conn, activity);
+                saveSpeakers(conn, id, activity.getSpeakers());
+                conn.commit();
+                return findById(id).orElseThrow(() -> new IllegalStateException("Atividade " + id + " não encontrada após gravar."));
+            } catch (SQLException | RuntimeException e) {
+                conn.rollback();
+                throw e;
             }
-            return activity;
-        }
-
-        String sql = "UPDATE activities SET title = ?, description = ?, start_date = ?, end_date = ?, room = ?, space_or_track = ?, capacity = ?, current_enrollments = ?, type = ?, attendance_policy = ?, requires_registration = ? WHERE id = ?";
-        try (Connection conn = DatabaseManager.getConnection();
-             PreparedStatement stmt = conn.prepareStatement(sql)) {
-            bindCommonFields(stmt, activity, 1);
-            stmt.setLong(12, activity.getId());
-            stmt.executeUpdate();
-            saveSpeakers(conn, activity.getId(), activity.getSpeakers());
-            return findById(activity.getId()).orElse(activity);
         } catch (SQLException e) {
-            throw new IllegalStateException("Erro ao atualizar atividade: " + e.getMessage(), e);
+            throw new IllegalStateException("Erro ao gravar atividade: " + e.getMessage(), e);
         }
     }
 
-    /** Preenche, a partir de {@code first}, os 11 campos comuns ao INSERT e ao UPDATE. */
+    private long insert(Connection conn, Activity activity) throws SQLException {
+        String sql = "INSERT INTO activities (event_id, title, description, start_date, end_date, room, space_or_track, capacity, type, attendance_policy, requires_registration, current_enrollments) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement stmt = conn.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            stmt.setLong(1, activity.getEventId());
+            bindCommonFields(stmt, activity, 2);
+            stmt.setInt(12, activity.getCurrentEnrollments());
+            stmt.executeUpdate();
+            try (ResultSet rs = stmt.getGeneratedKeys()) {
+                if (!rs.next()) throw new SQLException("O banco não devolveu o identificador da atividade.");
+                return rs.getLong(1);
+            }
+        }
+    }
+
+    private long update(Connection conn, Activity activity) throws SQLException {
+        String sql = "UPDATE activities SET title = ?, description = ?, start_date = ?, end_date = ?, room = ?, space_or_track = ?, capacity = ?, type = ?, attendance_policy = ?, requires_registration = ? WHERE id = ? AND (? = FALSE OR current_enrollments <= ?)";
+        try (PreparedStatement stmt = conn.prepareStatement(sql)) {
+            bindCommonFields(stmt, activity, 1);
+            stmt.setLong(11, activity.getId());
+            stmt.setBoolean(12, activity.isRequiresRegistration());
+            stmt.setInt(13, activity.getMaxCapacity());
+            if (stmt.executeUpdate() == 0) {
+                // Alguém reservou vaga entre a validação e a gravação.
+                throw new BusinessRuleException("A capacidade ficou menor que as vagas já ocupadas. Recarregue e tente novamente.");
+            }
+        }
+        return activity.getId();
+    }
+
+    @Override
+    public void delete(Long activityId) {
+        try (Connection conn = DatabaseManager.getConnection();
+             PreparedStatement stmt = conn.prepareStatement("DELETE FROM activities WHERE id = ?")) {
+            stmt.setLong(1, activityId);
+            stmt.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException("Erro ao remover atividade: " + e.getMessage(), e);
+        }
+    }
+
+    /** Preenche, a partir de {@code first}, os 10 campos comuns ao INSERT e ao UPDATE. */
     private void bindCommonFields(PreparedStatement stmt, Activity activity, int first) throws SQLException {
         int i = first;
         stmt.setString(i++, activity.getTitle());
@@ -68,7 +96,6 @@ public class JdbcActivityRepository implements ActivityRepository {
         stmt.setString(i++, activity.getLocation().getRoom());
         stmt.setString(i++, activity.getLocation().getSpaceOrTrack());
         stmt.setInt(i++, activity.getMaxCapacity());
-        stmt.setInt(i++, activity.getCurrentEnrollments());
         stmt.setString(i++, activity.getType().name());
         stmt.setString(i++, activity.getAttendancePolicy().getPolicyKey());
         stmt.setBoolean(i, activity.isRequiresRegistration());

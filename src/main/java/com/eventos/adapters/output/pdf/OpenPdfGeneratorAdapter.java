@@ -154,7 +154,12 @@ public class OpenPdfGeneratorAdapter implements PdfGeneratorPort {
             document.add(new Paragraph("Evento: " + report.getEventTitle()
                     + " | Inscrições confirmadas: " + report.getTotalEnrolled()
                     + " | Canceladas: " + report.getTotalCancelled()
-                    + " | Capacidade máxima: " + report.getEventCapacity() + "\n\n", textFont));
+                    + " | Capacidade máxima: " + report.getEventCapacity(), textFont));
+            if (report.getActivityId() != null) {
+                document.add(new Paragraph("Atividade: " + report.getActivityTitle() + " | Vagas: "
+                        + (report.getActivityCapacity() == null ? "sem controle" : report.getActivityCapacity()), textFont));
+            }
+            document.add(new Paragraph(" ", textFont));
 
             PdfPTable table = new PdfPTable(5);
             table.setWidthPercentage(100);
@@ -170,6 +175,22 @@ public class OpenPdfGeneratorAdapter implements PdfGeneratorPort {
             }
 
             document.add(table);
+            if (report.getActivityId() == null && !report.getActivityTotals().isEmpty()) {
+                Paragraph subtitle = new Paragraph("Inscritos confirmados por atividade", textFont);
+                subtitle.setSpacingBefore(14);
+                subtitle.setSpacingAfter(6);
+                document.add(subtitle);
+                PdfPTable totals = new PdfPTable(3);
+                totals.setWidthPercentage(100);
+                totals.setWidths(new float[]{6.0f, 1.5f, 1.5f});
+                addHeaders(totals, headFont, new Color(37, 99, 235), "Atividade", "Inscritos", "Vagas");
+                for (EnrolledReportDto.ActivityTotalDto a : report.getActivityTotals()) {
+                    totals.addCell(new Phrase(a.title(), textFont));
+                    totals.addCell(new Phrase(String.valueOf(a.enrolled()), textFont));
+                    totals.addCell(new Phrase(a.capacity() == null ? "livre" : String.valueOf(a.capacity()), textFont));
+                }
+                document.add(totals);
+            }
             document.close();
             return baos.toByteArray();
         } catch (Exception e) {

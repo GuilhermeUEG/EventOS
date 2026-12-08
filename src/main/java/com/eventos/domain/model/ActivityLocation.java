@@ -19,8 +19,9 @@ public final class ActivityLocation implements Serializable {
         if (capacity <= 0) {
             throw new ValidationException("A capacidade da sala deve ser maior que zero.");
         }
-        this.room = room.trim();
-        this.spaceOrTrack = (spaceOrTrack == null || spaceOrTrack.trim().isEmpty()) ? "Geral" : spaceOrTrack.trim();
+        this.room = TextRules.limit(room.trim(), 100, "O local/sala da atividade");
+        this.spaceOrTrack = (spaceOrTrack == null || spaceOrTrack.trim().isEmpty())
+                ? "Geral" : TextRules.limit(spaceOrTrack.trim(), 100, "A trilha ou espaço");
         this.capacity = capacity;
     }
 

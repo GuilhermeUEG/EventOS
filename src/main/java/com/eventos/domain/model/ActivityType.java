@@ -6,6 +6,7 @@ public enum ActivityType {
     ORAL_PRESENTATION("Apresentação Oral"),
     POSTER("Sessão de Pôster"),
     ROUND_TABLE("Mesa Redonda"),
+    PRODUCT("Apresentação de Produto"),
     OTHER("Outro");
 
     private final String description;
