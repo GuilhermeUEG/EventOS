@@ -26,11 +26,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * RNF-08: consultas comuns respondem bem em uma base com 500 participantes e 100 atividades.
+ * RNF-10: consultas comuns respondem bem em uma base com 500 participantes e 100 atividades.
  * Os limites são generosos (a máquina de avaliação pode ser lenta) e servem para pegar regressões
  * de ordem de grandeza, como voltar a consultar o banco uma vez por participante e atividade.
  */
-@DisplayName("Desempenho com 500 participantes e 100 atividades (RNF-08)")
+@DisplayName("Desempenho com 500 participantes e 100 atividades (RNF-10)")
 class LargeDatasetTest {
     private static final Duration LIMIT = Duration.ofSeconds(5);
     private static TestApp app;

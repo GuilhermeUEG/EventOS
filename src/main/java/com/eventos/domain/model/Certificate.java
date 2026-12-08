@@ -7,7 +7,7 @@ import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Certificado de participação emitido com código verificável (RF-32, RF-33, RN-16).
+ * Certificado de participação emitido com código verificável (RF-32, RF-33, RN-17).
  */
 public class Certificate implements Serializable {
     private final Long id;

@@ -39,7 +39,7 @@ Ao iniciar: o banco H2 é criado/migrado, a **base de demonstração** é povoad
 | Opção | Efeito |
 |---|---|
 | `./gradlew run --args="--no-desktop"` | Sobe só API e site |
-| `./gradlew run --args="--seed-large"` | Cria também a base de carga: 500 participantes e 100 atividades (RNF-08) |
+| `./gradlew run --args="--seed-large"` | Cria também a base de carga: 500 participantes e 100 atividades (RNF-10) |
 | `EVENTOS_PORT` | Porta HTTP (padrão 7000) |
 | `EVENTOS_DB_URL` | URL JDBC do H2 (padrão: arquivo `./eventosdb`) |
 | `EVENTOS_DEMO_MODE=false` | Não povoa o seed e desliga o seletor de contas de demonstração |
@@ -126,13 +126,13 @@ Status: **Pronto** = implementado, integrado (API + banco reais) e testado. Os t
 | RF-05 Tipos de atividade | 01, 03, 06 | `Activity`, `ActivityType` (inclui "outro"), sem subclasses por tipo | `PersistenceAdaptersTest` | Pronto |
 | RF-06 Trilhas e espaços | 01, 03 | `ActivityLocation`, `ActivityFilter` | `ActivityFilterTest` | Pronto |
 | RF-07 Horários, locais e conflitos | 04, 11 | `Event.addActivity` + `ConflictValidator` (conflito de sala **bloqueado**) | `EventTest`, `ApiSecurityTest` (409) | Pronto |
-| RF-08 Pessoas e papéis | 01, 03 | `Speaker` (foto opcional), `Activity.addSpeaker` | `ActivityAndRegistrationTest`, `PersistenceAdaptersTest` | Pronto |
+| RF-08 Pessoas e papéis | 01, 03 | `Speaker` (foto opcional), lista de pessoas da `Activity` | `ActivityAndRegistrationTest`, `PersistenceAdaptersTest` | Pronto |
 | RF-09 Consulta com filtros | 03, 04 | `ActivityFilter` (data, horário, trilha, tipo, sala, texto), `GET /events/{id}/activities` | `ActivityFilterTest`, `LargeDatasetTest` | Pronto |
 | RF-10 Página web | 09 | `EventController.listEvents`, `index.html` + `app.js`; rascunhos ocultos | `ApiSecurityTest.draftsAreHiddenFromVisitors` | Pronto |
-| RF-11 Programação e pessoas no site | 09 | `GET /events/{id}`, programação com palestrantes; página inicial com eventos, atividades e pessoas em destaque (`GET /home`) | `ApiSecurityTest`, `HomePageTest`, script de contrato do site | Pronto |
+| RF-11 Programação e pessoas no site | 09 | `GET /events/{id}`, programação com palestrantes; página inicial com eventos, atividades e pessoas em destaque (`GET /home`) | `ApiSecurityTest`, `HomePageTest` | Pronto |
 | RF-12 Cadastro e inscrição pelo site | 09 | `AuthController`, `RegistrationController`, `RegistrationServiceImpl` | `EndToEndScenarioTest` | Pronto |
 | RF-13 Regra de inscrição configurável | 04, 05 | `Event.configureRegistration/assertCanRegister`, `Activity.requiresRegistration` | `EventTest`, `RegistrationRulesTest.configurableRegistrationRules` | Pronto |
-| RF-14 Controle de vagas | 02, 08 | `Activity.bookSlot`, `ActivityRepository.reserveSlot` (atômico) | `RegistrationRulesTest`, `PersistenceAdaptersTest` (concorrência) | Pronto |
+| RF-14 Controle de vagas | 02, 08 | `Activity.assertHasAvailableSlot`, `ActivityRepository.reserveSlot` (atômico) | `RegistrationRulesTest`, `PersistenceAdaptersTest` (concorrência) | Pronto |
 | RF-15 Cancelamento | 02 | `Registration.cancel`, `Event.assertCanCancelRegistration` | `RegistrationRulesTest.cancelReleasesSlots` | Pronto |
 | RF-16 Seleção de atividades | 01, 04 | `RegistrationServiceImpl.addActivityToRegistration` | `RegistrationRulesTest` | Pronto |
 | RF-17 Agenda cronológica | 01 | `getParticipantAgenda` | `RegistrationRulesTest.agendaConflict` | Pronto |
@@ -163,13 +163,13 @@ Status: **Pronto** = implementado, integrado (API + banco reais) e testado. Os t
 | RN-07 conflitos com política uniforme | `ConflictValidator`: sempre bloqueia, com mensagem que cita a colisão |
 | RN-09 frequência por atividade · RN-10 QR sem dado pessoal | `Activity.attendancePolicy` · HMAC sem identificadores pessoais |
 | RN-11/12 autoria e rastreabilidade | `AttendanceRecord.recordedBy/notes`, revogação auditável |
-| RN-14 política de anonimato informada antes do envio | `FeedbackSurvey.identificationNotice`, exibido na avaliação |
-| RN-16 histórico não muda em silêncio | política de frequência imutável; certificado emitido persiste; política congela ao encerrar |
-| RN-19 fuso do evento | `Event.timeZone/now()`, usado em inscrição e frequência |
+| RN-15 política de anonimato informada antes do envio | `FeedbackSurvey.identificationNotice`, exibido na avaliação |
+| RN-17 histórico não muda em silêncio | política de frequência imutável; certificado emitido persiste; política congela ao encerrar |
+| RN-20 fuso do evento | `Event.timeZone/now()`, usado em inscrição e frequência |
 | RNF-05/06 hash e autorização no servidor | PBKDF2; `AuthorizationHandler` |
-| RNF-08 desempenho (500 participantes, 100 atividades) | `LargeDatasetTest`: relatórios e consultas em dezenas/centenas de ms |
-| RNF-10 sem duplicidade | leitura de QR idempotente; vaga reservada atomicamente |
-| RNF-12 observabilidade | SLF4J, sem senhas nem tokens nos logs |
+| RNF-10 desempenho (500 participantes, 100 atividades) | `LargeDatasetTest`: relatórios e consultas em dezenas/centenas de ms |
+| RNF-11 sem duplicidade | leitura de QR idempotente; vaga reservada atomicamente |
+| RNF-14 observabilidade | SLF4J, sem senhas nem tokens nos logs |
 
 ## 5. Limitações conhecidas
 

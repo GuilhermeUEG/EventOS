@@ -26,7 +26,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Roda os casos de uso de autenticação sobre um repositório em memória: as regras não dependem do banco.
  */
-@DisplayName("Cadastro, autenticação e perfis (RF-01 a RF-03, RN-01, RN-17, RNF-05)")
+@DisplayName("Cadastro, autenticação e perfis (RF-01 a RF-03, RN-01, RN-18, RNF-05)")
 class UserManagementTest {
     private final Pbkdf2SecurityAdapter security = new Pbkdf2SecurityAdapter("segredo-de-teste-com-16+".getBytes(StandardCharsets.UTF_8));
     private InMemoryUserRepository users;

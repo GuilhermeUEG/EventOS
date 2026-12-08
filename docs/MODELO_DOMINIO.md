@@ -31,7 +31,9 @@ classDiagram
       -boolean activitySelectionEnabled
       -boolean activitySelectionRequired
       -LocalDateTime registrationDeadline
-      +publish() cancel() finish()
+      +publish()
+      +cancel()
+      +finish()
       +addActivity(Activity)
       +assertCanRegister(now, confirmed, selected)
       +admits(Registration, Activity) boolean
@@ -44,7 +46,7 @@ classDiagram
       -ActivityType type
       -int maxCapacity
       -int currentEnrollments
-      +bookSlot() releaseSlot()
+      +assertHasAvailableSlot()
       +conflictsWith(Activity) boolean
       +evaluateAttendance(records) AttendanceStatus
       +decideQrMark(records, now) AttendanceDecision
@@ -52,7 +54,9 @@ classDiagram
     class Registration {
       -Set~Long~ selectedActivityIds
       -RegistrationStatus status
-      +selectActivity() removeActivity() cancel()
+      +selectActivity()
+      +removeActivity()
+      +cancel()
       +reconfirm(ids, when) Registration
       +grantsAccessTo(Activity) boolean
     }
@@ -170,7 +174,7 @@ diferem em comportamento — diferem em dados e na política de frequência esco
 - Inscrição só em evento publicado, dentro do prazo, abaixo da capacidade e respeitando a regra de seleção (RN-04, RN-05).
 - Vagas nunca ultrapassam a capacidade nem ficam negativas.
 - Inscrição cancelada não aceita escolhas; reinscrição só depois do cancelamento.
-- Política de frequência da atividade não muda depois de criada; política de certificado congela ao encerrar o evento (RN-16).
+- Política de frequência da atividade não muda depois de criada; política de certificado congela ao encerrar o evento (RN-17).
 - Registros de frequência são imutáveis; correção é uma revogação com autor e justificativa (RN-11, RN-12).
 - Pergunta de escolha única tem ao menos duas opções; escala é de 1 a 5; resposta a pergunta inexistente é recusada.
 - Só avalia quem está inscrito, com presença validada, uma única vez, em questionário ativo (RN-13, RN-14).

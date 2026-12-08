@@ -68,7 +68,7 @@ public class FeedbackSurvey implements Serializable {
         this.active = false;
     }
 
-    /** Texto exibido ao participante antes do envio (RN-14). */
+    /** Texto exibido ao participante antes do envio (RN-15). */
     public String identificationNotice() {
         return anonymousResponses
                 ? "As respostas deste questionário são anônimas: o organizador não verá quem respondeu."

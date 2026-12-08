@@ -21,19 +21,20 @@ considerada e descartada** e o efeito em modelagem, integração, testes e execu
 
 - **Decisão:** H2 em arquivo, acesso por JDBC e SQL explícito; esquema criado/evoluído por scripts versionados (`db/migration`) aplicados por um `SchemaMigrator` de ~100 linhas que registra as versões em `schema_version`. Transações onde há mais de uma escrita; reserva de vaga por `UPDATE` condicional.
 - **Alternativa descartada:** JPA/Hibernate (e Flyway). O mapeamento objeto-relacional tende a empurrar o domínio para entidades anêmicas com anotações; e um migrador de uma página resolve a necessidade sem dependência extra.
-- **Efeito:** *modelagem* — o domínio não conhece o banco; os repositórios traduzem; *integração* — banco compartilhado só pela API (RN-18); *testes* — os testes usam H2 em memória (`EVENTOS_DB_URL`/propriedade), nunca o arquivo da aplicação; *execução* — qualquer banco anterior é adotado sem perda (testado).
+- **Efeito:** *modelagem* — o domínio não conhece o banco; os repositórios traduzem; *integração* — banco compartilhado só pela API (RN-19); *testes* — os testes usam H2 em memória (`EVENTOS_DB_URL`/propriedade), nunca o arquivo da aplicação; *execução* — qualquer banco anterior é adotado sem perda (testado).
 
 ### D-04 — Site público: HTML/CSS/JavaScript puro, cliente da API
 
 - **Decisão:** página servida pelo Javalin (`index.html`, `app.js`, `site.css`), comunicando-se somente por `fetch` com a API; escapa todo dado antes de inseri-lo na página; seletor de contas de demonstração vem de `/api/demo/accounts`.
 - **Alternativa descartada:** framework de front-end com *build* (React/Vue). Acrescentaria uma cadeia de ferramentas fora de Java, sem relação com o núcleo avaliado.
-- **Efeito:** *integração* — nenhum acesso ao banco; *testes* — o contrato usado pelo `app.js` foi exercitado por script contra o servidor real; *execução* — nada a instalar além do JDK. *Limite declarado:* a aparência em navegador não tem teste automatizado.
+- **Efeito:** *integração* — nenhum acesso ao banco; *modelagem* — o site não replica regra de negócio: o servidor decide e ele exibe a resposta; *testes* — o site não tem teste automatizado próprio; a API que ele consome é coberta por `ApiSecurityTest` e `HomePageTest`; *execução* — nada a instalar além do JDK. *Limite declarado:* a aparência em navegador não tem teste automatizado.
 
 ### D-05 — QR Code: conteúdo assinado, validade curta e sem duplicidade
 
 - **Decisão:** o conteúdo é `ACT_<atividade>_<instante>_<HMAC-SHA256>` em Base64 seguro para URL; vale 15 minutos; **não contém dado pessoal** (RN-10). A imagem é gerada **localmente** (ZXing), sem enviar o conteúdo a serviço externo. O QR é **por atividade** (projetado na sala); quem registra a presença é o participante **autenticado e inscrito**, identificado pela sessão. Repetições acidentais não duplicam: na política de check-in único a leitura repetida devolve o registro existente; na de entrada e saída, uma segunda leitura em menos de 30 s é ignorada.
 - **Alternativa descartada:** QR por participante, lido pelo organizador. Exigiria leitor/câmera na porta e distribuição de um código por pessoa; foge do recorte.
 - **Risco aceito:** alguém pode fotografar o QR projetado e repassá-lo durante os 15 minutos. Mitigações: exige sessão e inscrição do próprio participante, validade curta, histórico auditável e **revogação** de presença indevida (RN-12). **Simplificação declarada:** a leitura é feita colando o conteúdo do QR; não há leitura por câmera.
+- **Efeito:** *modelagem* — a assinatura e a imagem ficam atrás de portas e a decisão sobre a leitura fica na política de frequência; *integração* — o site envia o conteúdo à mesma API; *testes* — `SecurityAndQrAdaptersTest` e `AttendanceRulesTest`; *execução* — nenhum serviço externo.
 - **Segredo:** `EVENTOS_QR_SECRET`; sem ela, um segredo aleatório por execução (os QR antigos deixam de valer ao reiniciar).
 
 ### D-06 — Políticas configuráveis: Strategy e composição, não hierarquias
@@ -59,12 +60,6 @@ considerada e descartada** e o efeito em modelagem, integração, testes e execu
 
 Padrões só aparecem onde há variação ou fronteira real; não há classe criada apenas para "ter um padrão".
 
-### D-09 — Envio de e-mail do certificado como porta de saída
-
-- **Decisão:** `EmailSenderPort` (porta) com `SmtpEmailAdapter` (Jakarta Mail) e `UnconfiguredEmailAdapter` quando não há `EVENTOS_SMTP_HOST`. Cada tentativa vira um `CertificateDelivery` (SENT/FAILED, motivo, horário) na tabela `certificate_deliveries`. A falha **não é exceção**: é um resultado registrado, para cumprir "falha não elimina a possibilidade de download" (RF-34). Reenvio em até 60 s após um sucesso não duplica (RNF-10).
-- **Alternativa descartada:** chamar o SMTP direto no serviço, ou responder erro 500 quando o e-mail falha. Acoplaria a aplicação à biblioteca e quebraria o fluxo principal por uma falha periférica.
-- **Efeito:** os testes de serviço usam um adaptador falso; o adaptador real é testado contra um servidor SMTP em socket que confere destinatário, assunto e o anexo PDF byte a byte; as credenciais vêm só de variáveis de ambiente e nunca aparecem em mensagens de erro.
-
 ### D-08 — Testes, refatorações e dados de demonstração
 
 - **Estratégia:** 169 testes JUnit 5 (23 classes), sem depender de interface:
@@ -74,8 +69,15 @@ Padrões só aparecem onde há variação ou fronteira real; não há classe cri
   - **API por HTTP**: 401/403/404/409/400, rascunhos ocultos, propriedade do evento;
   - **arquitetura**: regra de dependência lida dos imports reais;
   - **desempenho**: 500 participantes e 100 atividades.
+- **Alternativa descartada:** testar os casos de uso com repositórios simulados (*mocks*). Não exercitaria o SQL nem as restrições do banco (unicidade, reserva atômica de vaga); o H2 em memória faz isso sem instalar nada.
 - **Refatorações:** seção abaixo.
-- **Dados:** o seed de demonstração (8 contas e 1 evento) roda no primeiro uso; `--seed-large` cria a base de carga de 500 participantes e 100 atividades (RNF-08).
+- **Dados:** o seed de demonstração (8 contas e 3 eventos) roda no primeiro uso; `--seed-large` cria a base de carga de 500 participantes e 100 atividades (RNF-10).
+
+### D-09 — Envio de e-mail do certificado como porta de saída
+
+- **Decisão:** `EmailSenderPort` (porta) com `SmtpEmailAdapter` (Jakarta Mail) e `UnconfiguredEmailAdapter` quando não há `EVENTOS_SMTP_HOST`. Cada tentativa vira um `CertificateDelivery` (SENT/FAILED, motivo, horário) na tabela `certificate_deliveries`. A falha **não é exceção**: é um resultado registrado, para cumprir "falha não elimina a possibilidade de download" (RF-34). Reenvio em até 60 s após um sucesso não duplica (RNF-11).
+- **Alternativa descartada:** chamar o SMTP direto no serviço, ou responder erro 500 quando o e-mail falha. Acoplaria a aplicação à biblioteca e quebraria o fluxo principal por uma falha periférica.
+- **Efeito:** os testes de serviço usam um adaptador falso; o adaptador real é testado contra um servidor SMTP em socket que confere destinatário, assunto e o anexo PDF byte a byte; as credenciais vêm só de variáveis de ambiente e nunca aparecem em mensagens de erro.
 
 ## Refatorações relevantes do modelo (ROO-12)
 
@@ -87,9 +89,9 @@ Cada uma com o problema do código anterior e o efeito observável.
 | R-2 | Validação (`SurveyQuestion`) e consolidação (`SurveyServiceImpl`) ramificavam por `type ==` em dois lugares; escolha única aceitava qualquer resposta se não houvesse opções | Uma subclasse de pergunta por tipo (mapeamento de persistência mais pesado, sem estado extra) | `QuestionType` valida a definição, valida a resposta e consolida. A escala passou a ter distribuição; escolha única exige 2 opções (`SurveyDomainTest`) |
 | R-3 | `RegistrationServiceImpl` (199 linhas) decidia prazo, capacidade e seleção; a regra "inscrição no evento basta" não existia, e então o participante **não conseguia registrar presença nem avaliar** | Corrigir só no serviço | Regras no agregado: `Event.assertCanRegister`, `Event.admits`, `Registration.grantsAccessTo`, `Activity.assertHasAvailableSlot`. Testáveis sem banco; o defeito foi corrigido e coberto (`wholeEventTicketGrantsAccessToEveryActivity`) |
 | R-4 | `isEligible(int, int, double, double)` ignorava `totalRequiredActivities`; a "política de obrigatórias" só contava atividades; controller, repositório e cliente desktop usavam `instanceof` para ler a política | Passar mais parâmetros soltos | `ParticipationSummary` (valor) + `CertificatePolicySpec`/`CertificatePolicyFactory`; nova `RequiredActivitiesPolicy` real. Fim dos `instanceof` fora do domínio |
-| R-5 | Setters públicos permitiam trocar a política de frequência de uma atividade em andamento, mudando **silenciosamente** presenças já consolidadas (RN-16); `setEventId` era público | Documentar "não faça isso" | Política da atividade imutável; política de certificado congela ao encerrar o evento; `assignToEvent` visível só ao agregado (`ActivityAndRegistrationTest`, `ReportAndCertificateTest`) |
+| R-5 | Setters públicos permitiam trocar a política de frequência de uma atividade em andamento, mudando **silenciosamente** presenças já consolidadas (RN-17); `setEventId` era público | Documentar "não faça isso" | Política da atividade imutável; política de certificado congela ao encerrar o evento; `assignToEvent` visível só ao agregado (`ActivityAndRegistrationTest`, `ReportAndCertificateTest`) |
 | R-6 | Não havia como corrigir uma presença lançada por engano (RN-12) | Permitir apagar/editar o registro | Registros imutáveis; correção é um registro `REVOCATION` com autor, hora e motivo. A situação ignora o que veio antes da última revogação (`AttendanceRecord.effective`) |
-| R-7 | `RestApiController` com 667 linhas, `Map<String,Object>` e *casts* (tipo errado virava erro 500) e entidades de domínio serializadas direto | Dividir só o arquivo | 15 classes pequenas, a maior com 186 linhas (6 controllers por área, `ApiSupport`, `ApiMapper`, mapeador de erros), DTOs de entrada e saída como `record`, erros mapeados para 400/403/404/409 |
+| R-7 | `RestApiController` com 667 linhas, `Map<String,Object>` e *casts* (tipo errado virava erro 500) e entidades de domínio serializadas direto | Dividir só o arquivo | 16 classes pequenas, a maior com 210 linhas (6 controllers por área, `ApiSupport`, `ApiMapper`, mapeador de erros), DTOs de entrada e saída como `record`, erros mapeados para 400/403/404/409 |
 | R-8 | Contador de vagas lido, alterado em memória e regravado (`updateEnrollments`): duas inscrições simultâneas podiam passar da capacidade | Só `synchronized` | `UPDATE … WHERE current_enrollments < capacity` (atômico) + serviços serializados + desfazer reservas se uma falhar (`reserveSlotNeverExceedsCapacity`, `concurrentRegistrationsNeverOversell`) |
 | R-9 | `UPDATE` de atividade com parâmetros fora de posição (nunca exercitado) | — | Reescrito com preenchimento compartilhado com o `INSERT`; teste de regressão `activityUpdate` |
 
@@ -106,7 +108,7 @@ Refatorações anteriores, já registradas: unificação do domínio (dois model
 | ROO-05 Polimorfismo | Frequência, certificado e tipos de pergunta resolvidos por polimorfismo, sem `if` por tipo | `AttendancePolicyTest`, `CertificatePolicyTest`, `SurveyDomainTest` |
 | ROO-06 Herança | Usada só onde há relação substituível (políticas implementam interfaces; exceções herdam de `DomainException`). Atividades **não** têm subclasses por tipo | D-06 |
 | ROO-07 Interfaces | Portas de entrada e de saída pequenas e orientadas ao cliente; `AttendancePolicy`, `CertificateEligibilityPolicy` | `UserManagementTest` roda os casos de uso sobre um repositório em memória |
-| ROO-08 SOLID | Coesão (um controller por área da API, nenhum com mais de 186 linhas), inversão de dependência (portas), aberto/fechado (políticas novas sem mexer em serviços); refatorações R-1 a R-4 | `ArchitectureRulesTest` e a tabela de refatorações |
+| ROO-08 SOLID | Coesão (um controller por área da API, nenhum com mais de 210 linhas), inversão de dependência (portas), aberto/fechado (políticas novas sem mexer em serviços); refatorações R-1 a R-4 | `ArchitectureRulesTest` e a tabela de refatorações |
 | ROO-09 Arquitetura hexagonal | Camadas e dependências conforme `ARQUITETURA.md`, verificadas por teste | `ArchitectureRulesTest` (6 regras) |
 | ROO-10 Padrões de projeto | Strategy, Factory, Ports and Adapters, Domain Service, Value Object, Aggregate Root — com efeito descrito em D-07 | testes das estratégias e das fábricas |
 | ROO-11 Erros do domínio | Hierarquia `DomainException` com mensagens para o usuário; estados inválidos recusados no construtor | `ApiSecurityTest.errorMapping` |

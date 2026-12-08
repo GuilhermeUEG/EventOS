@@ -54,7 +54,7 @@ function initials(name) {
 function isLoggedIn() { return Boolean(authToken && activeUser && activeUser.id); }
 function isStaff() { return activeUser.role === 'ORGANIZER' || activeUser.role === 'ADMIN'; }
 function isAdmin() { return activeUser.role === 'ADMIN'; }
-/** RN-17: só o administrador ou o organizador responsável altera o evento (o servidor confere de novo). */
+/** RN-18: só o administrador ou o organizador responsável altera o evento (o servidor confere de novo). */
 function canManageEvent() {
     return isLoggedIn() && isStaff() && Boolean(eventData) && (isAdmin() || eventData.organizerId === activeUser.id);
 }

@@ -1,5 +1,5 @@
--- V3: política de anonimato do questionário (RN-14), atividades obrigatórias do certificado (RF-32)
--- e índices para as consultas de relatórios e frequência (RNF-08).
+-- V3: política de anonimato do questionário (RN-15), atividades obrigatórias do certificado (RF-32)
+-- e índices para as consultas de relatórios e frequência (RNF-10).
 
 ALTER TABLE feedback_surveys ADD COLUMN IF NOT EXISTS anonymous_responses BOOLEAN NOT NULL DEFAULT FALSE;
 

@@ -67,7 +67,7 @@ final class ApiSupport {
         return value;
     }
 
-    /** Organizador responsável pelo evento ou administrador (RN-17). */
+    /** Organizador responsável pelo evento ou administrador (RN-18). */
     AuthenticatedSession requireEventManager(Context ctx, Long eventId) {
         AuthenticatedSession session = authorization.requireRole(ctx, UserRole.ADMIN, UserRole.ORGANIZER);
         if (session.role() == UserRole.ORGANIZER) {

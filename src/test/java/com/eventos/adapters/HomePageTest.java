@@ -20,6 +20,7 @@ import com.eventos.support.ApiTestClient.Response;
 import com.eventos.support.TestApp;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterAll;
@@ -32,7 +33,7 @@ class HomePageTest {
     private static TestApp app;
     private static ApiTestClient api;
     private static User organizer;
-    private static final LocalDateTime NOW = LocalDateTime.now();
+    private static final LocalDateTime NOW = LocalDateTime.now().truncatedTo(ChronoUnit.SECONDS);
 
     @BeforeAll
     static void start() {

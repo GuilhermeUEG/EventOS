@@ -32,7 +32,7 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Dados de demonstração (RNF-04): contas e evento do roteiro dos cenários CA-01 a CA-08 e, de forma
- * opcional, uma base de carga com 500 participantes e 100 atividades para o requisito de desempenho (RNF-08).
+ * opcional, uma base de carga com 500 participantes e 100 atividades para o requisito de desempenho (RNF-10).
  */
 public final class DatabaseSeeder {
     private static final Logger log = LoggerFactory.getLogger(DatabaseSeeder.class);
@@ -164,7 +164,7 @@ public final class DatabaseSeeder {
     }
 
     /**
-     * Base de carga (RNF-08): 500 participantes e 100 atividades em um único evento, cada participante
+     * Base de carga (RNF-10): 500 participantes e 100 atividades em um único evento, cada participante
      * com 3 atividades sem sobreposição e parte deles com presença registrada. Idempotente.
      */
     public static void seedLargeDataset(JdbcUserRepository userRepo,

@@ -27,7 +27,7 @@ import java.util.List;
 
 /**
  * Eventos, programação e atividades (RF-04 a RF-09, RF-10, RF-11). A visibilidade pública depende
- * do estado do evento (RN-04) e a alteração é restrita ao organizador responsável ou ao administrador (RN-17).
+ * do estado do evento (RN-04) e a alteração é restrita ao organizador responsável ou ao administrador (RN-18).
  */
 class EventController {
     /** Teto de eventos por página quando `limit` é informado; sem `limit` a lista vem inteira (é o que o desktop usa). */

@@ -17,7 +17,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-@DisplayName("Strategy de elegibilidade de certificado (RN-15, ROO-05)")
+@DisplayName("Strategy de elegibilidade de certificado (RN-16, ROO-05)")
 class CertificatePolicyTest {
 
     private ParticipationSummary summary(Set<Long> attended, int total, double hours, double totalHours) {

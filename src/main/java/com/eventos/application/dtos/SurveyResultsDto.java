@@ -6,7 +6,7 @@ import java.util.Map;
 
 /**
  * Resultados consolidados de uma avaliação: quantidades, distribuições simples, médias e comentários,
- * respeitando a política de identificação do questionário (RF-28, RN-14).
+ * respeitando a política de identificação do questionário (RF-28, RN-15).
  */
 public class SurveyResultsDto implements Serializable {
     private Long activityId;

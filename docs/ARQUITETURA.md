@@ -48,7 +48,7 @@ flowchart LR
 
 Pontos que decorrem do desenho:
 
-- O **site e o desktop consomem a mesma API** e só a camada JDBC acessa o banco (RNF-02, RN-18). O desktop **não importa** nenhuma classe de
+- O **site e o desktop consomem a mesma API** e só a camada JDBC acessa o banco (RNF-02, RN-19). O desktop **não importa** nenhuma classe de
   domínio ou de aplicação: tem modelos de visão próprios.
 - A **API não serializa entidades de domínio**: os controllers devolvem DTOs ([`ApiDtos`](../src/main/java/com/eventos/adapters/input/rest/ApiDtos.java))
   e leem requisições tipadas ([`ApiRequests`](../src/main/java/com/eventos/adapters/input/rest/ApiRequests.java)). O contrato JSON pode evoluir sem mexer no modelo.
@@ -79,7 +79,7 @@ Pontos que decorrem do desenho:
 | Regra | Dono |
 |---|---|
 | Abrir inscrição, prazo, capacidade do evento, seleção obrigatória/desabilitada | `Event.assertCanRegister` e `Event.admits` |
-| Vagas da atividade | `Activity.bookSlot`/`assertHasAvailableSlot` (regra) + `ActivityRepository.reserveSlot` (atomicidade no banco) |
+| Vagas da atividade | `Activity.assertHasAvailableSlot` (regra) + `ActivityRepository.reserveSlot` (atomicidade no banco) |
 | Estado da inscrição e acesso à atividade | `Registration` |
 | Conflito de sala e de agenda | `ConflictValidator`, acionado por `Event.addActivity` e pelo serviço de inscrição |
 | Como interpretar uma leitura de QR e qual a situação de presença | `AttendancePolicy` (cada estratégia) |

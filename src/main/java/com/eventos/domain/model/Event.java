@@ -18,7 +18,7 @@ import java.util.Set;
 /**
  * Agregado raiz do evento: estado, programação e regras de inscrição (ROO-01, ROO-02, RF-04, RF-12 a RF-15, RN-04, RN-05).
  *
- * <p>As datas do evento e de suas atividades são horários locais do fuso do próprio evento (RN-19);
+ * <p>As datas do evento e de suas atividades são horários locais do fuso do próprio evento (RN-20);
  * o "agora" usado nas regras de prazo vem de {@link #now()}, sempre no fuso do evento.</p>
  */
 public class Event implements Serializable {
@@ -120,7 +120,7 @@ public class Event implements Serializable {
         return ZoneId.of(timeZone);
     }
 
-    /** Horário atual no fuso do evento (RN-19). */
+    /** Horário atual no fuso do evento (RN-20). */
     public LocalDateTime now() {
         return LocalDateTime.now(zoneId());
     }
@@ -129,7 +129,7 @@ public class Event implements Serializable {
 
     /**
      * Troca a política de certificado. Depois do encerramento ela fica congelada, para que
-     * certificados futuros não sigam regra diferente da vigente durante o evento (RN-16).
+     * certificados futuros não sigam regra diferente da vigente durante o evento (RN-17).
      */
     public void changeCertificatePolicy(CertificateEligibilityPolicy policy) {
         if (policy == null) {

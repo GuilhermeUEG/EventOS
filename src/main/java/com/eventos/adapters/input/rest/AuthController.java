@@ -64,7 +64,7 @@ class AuthController {
     }
 
     private void listUsers(Context ctx) {
-        // Dados pessoais de todos os usuários: somente o administrador (RNF-11, coleta mínima).
+        // Dados pessoais de todos os usuários: somente o administrador (RNF-08, coleta mínima).
         support.authorization().requireRole(ctx, UserRole.ADMIN);
         ctx.json(authUseCase.listUsers().stream().map(ApiMapper::user).toList());
     }

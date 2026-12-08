@@ -148,7 +148,7 @@ public class CertificateServiceImpl implements CertificateUseCase {
         String recipient = owner.getEmail().getValue();
         LocalDateTime now = LocalDateTime.now();
 
-        // Clique repetido logo após um envio bem-sucedido não manda o mesmo e-mail duas vezes (RNF-10).
+        // Clique repetido logo após um envio bem-sucedido não manda o mesmo e-mail duas vezes (RNF-11).
         Optional<CertificateDelivery> recent = deliveryRepository.findByCertificateId(certificateId).stream()
                 .filter(d -> d.isSentWithin(CertificateDelivery.DUPLICATE_WINDOW, now))
                 .findFirst();

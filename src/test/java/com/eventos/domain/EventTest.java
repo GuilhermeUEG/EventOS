@@ -169,7 +169,7 @@ class EventTest {
     }
 
     @Test
-    @DisplayName("a política de certificado muda enquanto o evento está ativo e congela ao encerrar (RN-16)")
+    @DisplayName("a política de certificado muda enquanto o evento está ativo e congela ao encerrar (RN-17)")
     void certificatePolicyFreezes() {
         event.addActivity(activity("A", 9, 10));
         event.changeCertificatePolicy(new MinimumActivitiesPolicy(1));

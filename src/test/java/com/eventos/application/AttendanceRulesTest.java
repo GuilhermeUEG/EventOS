@@ -122,7 +122,7 @@ class AttendanceRulesTest {
     }
 
     @Test
-    @DisplayName("leitura repetida do mesmo QR não duplica o registro (RNF-10)")
+    @DisplayName("leitura repetida do mesmo QR não duplica o registro (RNF-11)")
     void repeatedScanIsIdempotent() {
         String token = token(single);
         AttendanceResult first = app.attendanceUseCase.recordQrAttendance(token, enrolled.getId());
@@ -236,7 +236,7 @@ class AttendanceRulesTest {
     }
 
     @Test
-    @DisplayName("o horário do registro segue o fuso do evento (RN-19)")
+    @DisplayName("o horário do registro segue o fuso do evento (RN-20)")
     void timestampUsesEventTimeZone() {
         app.eventUseCase.updateEvent(event.getId(), new com.eventos.application.commands.EventUpdate(
                 null, null, null, null, null, null, null, "Pacific/Auckland"));

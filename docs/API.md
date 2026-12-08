@@ -7,7 +7,7 @@ Base local: `http://localhost:7000/api` (porta alterável por `EVENTOS_PORT`). O
 
 | Item | Regra |
 |---|---|
-| Formato | JSON UTF-8. Datas em ISO-8601 (`2026-10-05T08:00:00`); nas entradas também são aceitos `dd/MM/yyyy HH:mm` e `yyyy-MM-dd HH:mm`. As datas são horários locais do fuso do evento (`timeZone`, RN-19). |
+| Formato | JSON UTF-8. Datas em ISO-8601 (`2026-10-05T08:00:00`); nas entradas também são aceitos `dd/MM/yyyy HH:mm` e `yyyy-MM-dd HH:mm`. As datas são horários locais do fuso do evento (`timeZone`, RN-20). |
 | Autenticação | `Authorization: Bearer <token>` (token opaco devolvido por login/cadastro, válido por 8 h). |
 | Erros | Sempre `{"error": "mensagem compreensível"}`. Nunca expõem detalhes internos. |
 | `400` | Dado inválido ou regra de negócio violada (inclui JSON malformado e valor de enum desconhecido). |
@@ -17,7 +17,7 @@ Base local: `http://localhost:7000/api` (porta alterável por `EVENTOS_PORT`). O
 | `409` | Conflito (sala ocupada no mesmo horário, conflito de agenda). |
 | `500` | Falha inesperada; a mensagem é genérica e o detalhe vai para o log. |
 
-Perfis: `ADMIN`, `ORGANIZER`, `PARTICIPANT`. **"Responsável"** = organizador dono do evento (`organizerId`) ou administrador (RN-17).
+Perfis: `ADMIN`, `ORGANIZER`, `PARTICIPANT`. **"Responsável"** = organizador dono do evento (`organizerId`) ou administrador (RN-18).
 A autorização é verificada no servidor em todas as rotas protegidas (RNF-06).
 
 ## Autenticação e usuários
@@ -113,7 +113,7 @@ O participante da operação **sempre** vem da sessão; um `userId` enviado no c
 
 | Método e rota | Quem | Descrição |
 |---|---|---|
-| `POST /surveys` `{activityId,title,anonymous,questions[]}` | responsável | Cria o questionário da atividade (um por atividade). Pergunta: `{questionText,type,options,required}`, com `type` = `TEXT`, `SINGLE_CHOICE` (mínimo de 2 opções) ou `RATING_SCALE` (1 a 5). `anonymous` define a política de identificação (RN-14). |
+| `POST /surveys` `{activityId,title,anonymous,questions[]}` | responsável | Cria o questionário da atividade (um por atividade). Pergunta: `{questionText,type,options,required}`, com `type` = `TEXT`, `SINGLE_CHOICE` (mínimo de 2 opções) ou `RATING_SCALE` (1 a 5). `anonymous` define a política de identificação (RN-15). |
 | `GET /surveys/activity/{activityId}` | autenticado | Questionário, com `anonymous` e `identificationNotice` (texto a exibir **antes** do envio). |
 | `GET /surveys/activity/{activityId}/can-evaluate/{userId}` | o próprio ou equipe | `{canEvaluate, reason}`; quando não pode, `reason` explica o motivo (RN-13). |
 | `POST /surveys/submit` `{activityId, answers:{"<idPergunta>":"resposta"}}` | autenticado | Só inscrito com presença validada, uma vez por atividade. A política de anonimato vem do questionário. |
