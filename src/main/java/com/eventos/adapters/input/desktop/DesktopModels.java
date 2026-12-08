@@ -68,7 +68,8 @@ public final class DesktopModels {
                             String statusName, Long organizerId, int maxCapacity,
                             CertificatePolicyView certificatePolicy, boolean activitySelectionEnabled,
                             boolean activitySelectionRequired, String registrationDeadline, String timeZone,
-                            boolean enrollmentOpen, List<ActivityView> activities) {
+                            boolean enrollmentOpen, List<ActivityView> activities,
+                            String modality, String modalityName, String place) {
         @Override
         public String toString() {
             return title;
@@ -121,7 +122,12 @@ public final class DesktopModels {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record EnrolledReportView(Long eventId, String eventTitle, int totalEnrolled, int totalCancelled,
-                                     int eventCapacity, List<EnrolledParticipant> participants) {
+                                     int eventCapacity, List<EnrolledParticipant> participants, Long activityId,
+                                     String activityTitle, Integer activityCapacity, List<ActivityTotal> activityTotals) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ActivityTotal(Long activityId, String title, int enrolled, Integer capacity) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -156,10 +162,13 @@ public final class DesktopModels {
     /** Datas no formato dd/MM/yyyy HH:mm (aceito pela API). */
     public record EventForm(String title, String description, String start, String end, int maxCapacity,
                             String registrationDeadline, String timeZone, boolean selectionEnabled,
-                            boolean selectionRequired, PolicyForm policy) {
+                            boolean selectionRequired, PolicyForm policy, String modality, String place) {
     }
 
-    public record SpeakerForm(String name, String role, String bio) {
+    public record SpeakerForm(String name, String role, String bio, String photoUrl) {
+        public SpeakerForm(String name, String role, String bio) {
+            this(name, role, bio, null);
+        }
     }
 
     public record ActivityForm(String title, String description, String start, String end, String room,

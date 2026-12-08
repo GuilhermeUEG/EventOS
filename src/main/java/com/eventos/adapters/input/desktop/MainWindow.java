@@ -22,6 +22,8 @@ import javax.swing.border.EmptyBorder;
 final class MainWindow extends JFrame {
     private final AppContext ctx;
     private final List<EventAware> eventAwarePanels = new ArrayList<>();
+    /** Telas que só funcionam em eventos que o usuário gerencia: o servidor recusa as demais (RN-18). */
+    private final List<EventAware> managementPanels = new ArrayList<>();
     private final UsersPanel usersPanel;
     private final Runnable onLogout;
 
@@ -44,7 +46,8 @@ final class MainWindow extends JFrame {
         AttendancePanel attendance = new AttendancePanel(ctx);
         SurveysPanel surveys = new SurveysPanel(ctx);
         ReportsPanel reports = new ReportsPanel(ctx);
-        eventAwarePanels.addAll(List.of(events, activities, attendance, surveys, reports));
+        eventAwarePanels.addAll(List.of(events, activities));
+        managementPanels.addAll(List.of(attendance, surveys, reports));
         tabs.addTab("Eventos", events);
         tabs.addTab("Atividades e Salas", activities);
         tabs.addTab("Frequência e QR Code", attendance);
@@ -94,6 +97,10 @@ final class MainWindow extends JFrame {
     void refreshAll() {
         ctx.run("Atualizando dados", () -> ctx.client().listEvents(), (List<EventView> events) -> {
             eventAwarePanels.forEach(panel -> panel.onEventsLoaded(events));
+            List<EventView> managed = ctx.user().isAdmin() ? events : events.stream()
+                    .filter(e -> ctx.user().id().equals(e.organizerId()))
+                    .toList();
+            managementPanels.forEach(panel -> panel.onEventsLoaded(managed));
             if (usersPanel != null) usersPanel.reload();
         });
     }

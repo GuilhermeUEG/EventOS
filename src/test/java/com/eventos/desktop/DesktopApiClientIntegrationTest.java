@@ -65,7 +65,7 @@ class DesktopApiClientIntegrationTest {
         EventForm form = new EventForm("Evento Desktop " + suffix, "Criado pelo cliente do desktop",
                 day.withHour(8).format(BR), day.plusDays(1).withHour(18).format(BR), 100,
                 day.withHour(8).format(BR), "America/Sao_Paulo", true, false,
-                new PolicyForm("MIN_PERCENTAGE", 50.0, null, null));
+                new PolicyForm("MIN_PERCENTAGE", 50.0, null, null), "HYBRID", "Auditório do cliente desktop");
         return organizer.createEvent(form);
     }
 
@@ -138,6 +138,20 @@ class DesktopApiClientIntegrationTest {
         assertTrue(client.enrolledPdf(event.id()).length > 100);
         assertTrue(client.attendancePdf(event.id()).length > 100);
         assertEquals(event.id(), client.attendanceReport(event.id()).eventId());
+
+        // local do evento, relatório por atividade e manutenção da programação
+        assertEquals("Híbrido", event.modalityName());
+        assertEquals("Auditório do cliente desktop", event.place());
+        assertEquals(talk.title(), client.enrolledReport(event.id(), talk.id()).activityTitle());
+        assertTrue(client.enrolledPdf(event.id(), talk.id()).length > 100);
+
+        ActivityView extra = client.addActivity(event.id(), activity("Extra", talk.period().start(), talk.period().end(),
+                "Sala Extra", "Geral", "PRODUCT"));
+        ActivityView renamed = client.updateActivity(extra.id(), activity("Extra revisada", extra.period().start(),
+                extra.period().end(), "Sala Extra", "Geral", "PRODUCT"));
+        assertEquals("Extra revisada", renamed.title());
+        client.removeActivity(extra.id());
+        assertTrue(client.listActivities(event.id()).stream().noneMatch(a -> a.id().equals(extra.id())));
     }
 
     @Test
@@ -217,7 +231,7 @@ class DesktopApiClientIntegrationTest {
         EventOsApiClient asOrganizer = loginAs(organizer);
         ApiException invalid = assertThrows(ApiException.class, () -> asOrganizer.createEvent(new EventForm(
                 "  ", "", day.format(BR), day.plusDays(1).format(BR), 10, "", "America/Sao_Paulo", true, false,
-                new PolicyForm("MIN_PERCENTAGE", 75.0, null, null))));
+                new PolicyForm("MIN_PERCENTAGE", 75.0, null, null), "IN_PERSON", "")));
         assertEquals(400, invalid.getStatus());
         assertFalse(invalid.getMessage().isBlank());
 

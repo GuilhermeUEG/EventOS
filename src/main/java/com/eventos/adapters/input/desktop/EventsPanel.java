@@ -18,7 +18,7 @@ import javax.swing.table.DefaultTableModel;
 final class EventsPanel extends JPanel implements EventAware {
     private final AppContext ctx;
     private final DefaultTableModel model = UiSupport.readOnlyModel(
-            "ID", "Título", "Situação", "Período", "Capacidade", "Prazo de inscrição", "Fuso", "Critério de certificado");
+            "ID", "Título", "Situação", "Local", "Período", "Capacidade", "Prazo de inscrição", "Fuso", "Critério de certificado");
     private final JTable table = UiSupport.table(model);
     private List<EventView> events = new ArrayList<>();
 
@@ -43,6 +43,7 @@ final class EventsPanel extends JPanel implements EventAware {
         model.setRowCount(0);
         for (EventView e : loaded) {
             model.addRow(new Object[]{e.id(), e.title(), e.statusName(),
+                    e.place() == null || e.place().isBlank() ? e.modalityName() : e.modalityName() + " — " + e.place(),
                     UiSupport.dateTime(e.period().start()) + " a " + UiSupport.dateTime(e.period().end()),
                     e.maxCapacity(), UiSupport.dateTime(e.registrationDeadline()), e.timeZone(),
                     e.certificatePolicy() == null ? "-" : e.certificatePolicy().policyDescription()});

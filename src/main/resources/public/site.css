@@ -235,8 +235,9 @@ legend { padding: 0 6px; }
 
 /* ---------------------------------------------------------------- filtros */
 .filter-bar { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; margin-bottom: 18px; }
-.filter-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+.filter-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
 .filter-field { min-width: 0; }
+.act-group-title { margin: 0; padding: 10px 18px; background: var(--paper); border-bottom: 1px solid var(--line-strong); font-size: 13px; }
 .filter-field.wide { grid-column: 1 / -1; }
 .filter-field label { display: block; margin-bottom: 5px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); }
 .filter-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; min-height: 22px; }
@@ -293,6 +294,7 @@ legend { padding: 0 6px; }
 .data-table th { text-align: left; padding: 10px 14px; background: var(--paper); border-bottom: 1px solid var(--line-strong); font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
 .data-table td { padding: 12px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
 .data-table tr:last-child td { border-bottom: 0; }
+.data-table .row-actions { white-space: nowrap; }
 .data-table td small, .data-table .sub { display: block; color: var(--ink-3); font-size: 13px; }
 .cell-actions { white-space: nowrap; }
 .cell-actions .btn-action + .btn-action { margin-left: 6px; }
