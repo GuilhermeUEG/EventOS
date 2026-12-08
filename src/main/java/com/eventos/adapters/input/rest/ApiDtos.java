@@ -66,12 +66,14 @@ public final class ApiDtos {
                                 String statusName, Long organizerId, int maxCapacity,
                                 CertificatePolicyResponse certificatePolicy, boolean activitySelectionEnabled,
                                 boolean activitySelectionRequired, LocalDateTime registrationDeadline,
-                                String timeZone, boolean enrollmentOpen, List<ActivityResponse> activities) {
+                                String timeZone, boolean enrollmentOpen, List<ActivityResponse> activities,
+                                String modality, String modalityName, String place) {
     }
 
+    /** {@code accessibleActivityIds}: atividades que a inscrição permite frequentar e avaliar (RN-05). */
     public record RegistrationResponse(Long id, Long eventId, Long userId, Set<Long> selectedActivityIds,
                                        LocalDateTime registrationDate, String status, String statusName,
-                                       boolean confirmed) {
+                                       boolean confirmed, Set<Long> accessibleActivityIds) {
     }
 
     public record AttendanceRecordResponse(Long id, Long activityId, Long userId, LocalDateTime timestamp,

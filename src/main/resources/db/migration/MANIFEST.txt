@@ -5,3 +5,4 @@ V1__create_schema.sql
 V2__event_registration_configuration.sql
 V3__survey_policy_certificate_rules_and_indexes.sql
 V4__certificate_deliveries.sql
+V5__event_venue.sql

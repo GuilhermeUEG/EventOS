@@ -2,9 +2,12 @@ package com.eventos.adapters.input.rest;
 
 import com.eventos.application.auth.AuthenticatedSession;
 import com.eventos.application.ports.input.EventUseCase;
+import com.eventos.application.ports.input.RegistrationUseCase;
 import com.eventos.domain.exceptions.ForbiddenException;
 import com.eventos.domain.exceptions.ValidationException;
 import com.eventos.domain.model.Event;
+import com.eventos.domain.model.EventStatus;
+import com.eventos.domain.model.Registration;
 import com.eventos.domain.model.UserRole;
 import io.javalin.http.Context;
 import io.javalin.http.HttpResponseException;
@@ -14,7 +17,9 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * Utilitários compartilhados pelos controllers: leitura segura do corpo, conversões e autorização
@@ -26,10 +31,12 @@ final class ApiSupport {
 
     private final AuthorizationHandler authorization;
     private final EventUseCase eventUseCase;
+    private final RegistrationUseCase registrationUseCase;
 
-    ApiSupport(AuthorizationHandler authorization, EventUseCase eventUseCase) {
+    ApiSupport(AuthorizationHandler authorization, EventUseCase eventUseCase, RegistrationUseCase registrationUseCase) {
         this.authorization = authorization;
         this.eventUseCase = eventUseCase;
+        this.registrationUseCase = registrationUseCase;
     }
 
     AuthorizationHandler authorization() {
@@ -103,11 +110,26 @@ final class ApiSupport {
         return eventId -> session.userId().equals(eventUseCase.getEvent(eventId).getOrganizerId());
     }
 
-    /** Eventos fora de estado público só podem ser vistos por quem os gerencia (RN-04). */
+    /**
+     * Eventos fora de estado público só podem ser vistos por quem os gerencia (RN-04). A exceção é quem se
+     * inscreveu: continua consultando o evento depois de encerrado ou cancelado, para ver o histórico,
+     * avaliar e obter o certificado. Rascunhos nunca entram na exceção.
+     */
     void requireVisibleOrManager(Context ctx, Event event) {
-        if (!event.isPubliclyVisible()) {
+        if (event.isPubliclyVisible()) return;
+        boolean over = event.getStatus() == EventStatus.FINISHED || event.getStatus() == EventStatus.CANCELLED;
+        boolean attendee = over && authorization.findSession(ctx)
+                .map(session -> registeredEventIds(session.userId()).contains(event.getId()))
+                .orElse(false);
+        if (!attendee) {
             requireEventManager(ctx, event.getId());
         }
+    }
+
+    /** Eventos em que o usuário tem inscrição confirmada. */
+    Set<Long> registeredEventIds(Long userId) {
+        return registrationUseCase.getUserRegistrations(userId).stream()
+                .filter(Registration::isConfirmed).map(Registration::getEventId).collect(Collectors.toSet());
     }
 
     LocalDateTime parseDateTime(String text) {

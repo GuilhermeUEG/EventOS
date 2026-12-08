@@ -3,6 +3,7 @@ package com.eventos.adapters.input.rest;
 import com.eventos.application.ports.input.CertificateUseCase;
 import com.eventos.application.ports.input.EventUseCase;
 import com.eventos.application.ports.input.ReportUseCase;
+import com.eventos.domain.exceptions.ValidationException;
 import com.eventos.domain.model.Certificate;
 import io.javalin.Javalin;
 import io.javalin.http.Context;
@@ -29,11 +30,13 @@ class ReportController {
     }
 
     void register(Javalin app) {
-        app.get("/api/reports/enrolled/{eventId}", ctx -> ctx.json(reportUseCase.getEnrolledReport(managedEventId(ctx))));
+        // ?activityId= restringe o relatório de inscritos a uma atividade do evento.
+        app.get("/api/reports/enrolled/{eventId}",
+                ctx -> ctx.json(reportUseCase.getEnrolledReport(managedEventId(ctx), activityFilter(ctx))));
         app.get("/api/reports/enrolled/{eventId}/csv", ctx -> download(ctx, "text/csv; charset=UTF-8", "attachment",
-                "relatorio_inscritos_", ".csv", reportUseCase.exportEnrolledCsv(managedEventId(ctx))));
+                "relatorio_inscritos_", ".csv", reportUseCase.exportEnrolledCsv(managedEventId(ctx), activityFilter(ctx))));
         app.get("/api/reports/enrolled/{eventId}/pdf", ctx -> download(ctx, "application/pdf", "inline",
-                "relatorio_inscritos_", ".pdf", reportUseCase.exportEnrolledPdf(managedEventId(ctx))));
+                "relatorio_inscritos_", ".pdf", reportUseCase.exportEnrolledPdf(managedEventId(ctx), activityFilter(ctx))));
         app.get("/api/reports/attendance/{eventId}", ctx -> ctx.json(reportUseCase.getAttendanceReport(managedEventId(ctx))));
         app.get("/api/reports/attendance/{eventId}/csv", ctx -> download(ctx, "text/csv; charset=UTF-8", "attachment",
                 "relatorio_frequencia_", ".csv", reportUseCase.exportAttendanceCsv(managedEventId(ctx))));
@@ -59,6 +62,16 @@ class ReportController {
         Long eventId = support.pathId(ctx, "eventId");
         support.requireEventManager(ctx, eventId);
         return eventId;
+    }
+
+    private Long activityFilter(Context ctx) {
+        String value = ctx.queryParam("activityId");
+        if (value == null || value.isBlank()) return null;
+        try {
+            return Long.parseLong(value.trim());
+        } catch (NumberFormatException e) {
+            throw new ValidationException("Identificador inválido: activityId.");
+        }
     }
 
     private void download(Context ctx, String contentType, String disposition, String prefix, String extension, byte[] content) {

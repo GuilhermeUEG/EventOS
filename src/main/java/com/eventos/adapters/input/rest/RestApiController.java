@@ -25,7 +25,8 @@ public class RestApiController {
                              ReportUseCase reportUseCase,
                              SessionStore sessionStore,
                              Javalin app) {
-        ApiSupport support = new ApiSupport(new AuthorizationHandler(sessionStore), eventUseCase);
+        ApiSupport support = new ApiSupport(new AuthorizationHandler(sessionStore), eventUseCase,
+                registrationUseCase);
 
         ApiExceptionMapper.register(app);
         app.after("/api/*", ctx -> {
@@ -36,7 +37,7 @@ public class RestApiController {
         new AuthController(authUseCase, sessionStore, support).register(app);
         new EventController(eventUseCase, support).register(app);
         new HomeController(eventUseCase).register(app);
-        new RegistrationController(registrationUseCase, support).register(app);
+        new RegistrationController(registrationUseCase, eventUseCase, support).register(app);
         new AttendanceController(attendanceUseCase, eventUseCase, support).register(app);
         new SurveyController(surveyUseCase, eventUseCase, support).register(app);
         new ReportController(reportUseCase, certificateUseCase, eventUseCase, support).register(app);

@@ -36,7 +36,7 @@ class SchemaMigratorTest {
             SchemaMigrator migrator = new SchemaMigrator();
             migrator.migrate(c);
             migrator.migrate(c);
-            assertEquals(4, count(c, "SELECT COUNT(*) FROM schema_version"));
+            assertEquals(5, count(c, "SELECT COUNT(*) FROM schema_version"));
             for (String table : new String[]{"USERS", "EVENTS", "ACTIVITIES", "SPEAKERS", "REGISTRATIONS", "REGISTRATION_ACTIVITIES",
                     "ATTENDANCE_RECORDS", "FEEDBACK_SURVEYS", "SURVEY_QUESTIONS", "SURVEY_RESPONSES", "CERTIFICATES",
                     "CERTIFICATE_DELIVERIES"}) {
@@ -73,7 +73,8 @@ class SchemaMigratorTest {
             assertEquals(1, count(c, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'EVENTS' AND COLUMN_NAME = 'TIME_ZONE'"));
             assertEquals(1, count(c, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_NAME = 'EVENTS' AND COLUMN_NAME = 'CERT_POLICY_ACTIVITIES'"));
             assertEquals("America/Sao_Paulo", firstString(c, "SELECT time_zone FROM events WHERE title = 'Legado'"));
-            assertEquals(4, count(c, "SELECT COUNT(*) FROM schema_version"));
+            assertEquals("IN_PERSON", firstString(c, "SELECT modality FROM events WHERE title = 'Legado'"));
+            assertEquals(5, count(c, "SELECT COUNT(*) FROM schema_version"));
         }
     }
 

@@ -1,5 +1,6 @@
 package com.eventos.application.commands;
 
+import com.eventos.domain.model.EventModality;
 import com.eventos.domain.model.Period;
 import java.time.LocalDateTime;
 
@@ -14,6 +15,8 @@ public record EventUpdate(
         Boolean activitySelectionEnabled,
         Boolean activitySelectionRequired,
         LocalDateTime registrationDeadline,
-        String timeZone
+        String timeZone,
+        EventModality modality,
+        String place
 ) {
 }

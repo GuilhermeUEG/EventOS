@@ -14,6 +14,7 @@ import com.eventos.domain.model.ActivityFilter;
 import com.eventos.domain.model.ActivityType;
 import com.eventos.domain.model.Event;
 import com.eventos.domain.model.EventStatus;
+import com.eventos.domain.model.EventVenue;
 import com.eventos.domain.model.Registration;
 import com.eventos.domain.policies.CertificateEligibilityPolicy;
 import java.time.LocalDateTime;
@@ -58,6 +59,11 @@ public class EventServiceImpl implements EventUseCase {
                     update.registrationDeadline() != null ? update.registrationDeadline() : event.getRegistrationDeadline(),
                     update.timeZone() != null ? update.timeZone() : event.getTimeZone());
         }
+        if (update.modality() != null || update.place() != null) {
+            event.configureVenue(new EventVenue(
+                    update.modality() != null ? update.modality() : event.getVenue().modality(),
+                    update.place() != null ? update.place() : event.getVenue().place()));
+        }
         return eventRepository.save(event);
     }
 
@@ -99,6 +105,7 @@ public class EventServiceImpl implements EventUseCase {
                 activities, event.getMaxCapacity(), event.getCertificateEligibilityPolicy());
         loaded.configureRegistration(event.isActivitySelectionEnabled(), event.isActivitySelectionRequired(),
                 event.getRegistrationDeadline(), event.getTimeZone());
+        loaded.configureVenue(event.getVenue());
         return loaded;
     }
 

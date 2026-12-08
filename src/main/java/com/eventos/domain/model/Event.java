@@ -37,6 +37,7 @@ public class Event implements Serializable {
     private boolean activitySelectionRequired;
     private LocalDateTime registrationDeadline;
     private String timeZone;
+    private EventVenue venue;
 
     public Event(Long id, String title, String description, Period period,
                  EventStatus status, Long organizerId, List<Activity> activities,
@@ -62,6 +63,7 @@ public class Event implements Serializable {
         this.activitySelectionRequired = false;
         this.registrationDeadline = period.getStart();
         this.timeZone = DEFAULT_TIME_ZONE;
+        this.venue = EventVenue.unspecified();
     }
 
     public Long getId() {
@@ -116,6 +118,10 @@ public class Event implements Serializable {
         return timeZone;
     }
 
+    public EventVenue getVenue() {
+        return venue;
+    }
+
     public ZoneId zoneId() {
         return ZoneId.of(timeZone);
     }
@@ -149,6 +155,11 @@ public class Event implements Serializable {
                 throw new ValidationException("A atividade " + required + " não pertence a este evento.");
             }
         }
+    }
+
+    /** Local e modalidade do evento; a edição de um evento encerrado já é barrada por {@link #updateDetails}. */
+    public void configureVenue(EventVenue venue) {
+        this.venue = venue != null ? venue : EventVenue.unspecified();
     }
 
     public void configureRegistration(boolean selectionEnabled, boolean selectionRequired,

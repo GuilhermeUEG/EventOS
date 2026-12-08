@@ -178,7 +178,7 @@ class RegistrationRulesTest {
         Fixtures.publish(app, event);
         User p = Fixtures.participant(app, "Config");
 
-        app.eventUseCase.updateEvent(event.getId(), new EventUpdate(null, null, null, null, true, true, null, null));
+        app.eventUseCase.updateEvent(event.getId(), new EventUpdate(null, null, null, null, true, true, null, null, null, null));
         assertThrows(BusinessRuleException.class, () -> app.registrationUseCase.registerForEvent(event.getId(), p.getId(), Set.of()));
         app.registrationUseCase.registerForEvent(event.getId(), p.getId(), Set.of(a.getId()));
         assertThrows(BusinessRuleException.class, () -> app.registrationUseCase.removeActivityFromRegistration(event.getId(), p.getId(), a.getId()),
@@ -188,7 +188,7 @@ class RegistrationRulesTest {
         Fixtures.addActivity(app, late, "B", "Sala 1", 9, 1);
         Fixtures.publish(app, late);
         app.eventUseCase.updateEvent(late.getId(), new EventUpdate(null, null, null, null, null, null,
-                LocalDateTime.now().minusDays(1), null));
+                LocalDateTime.now().minusDays(1), null, null, null));
         User q = Fixtures.participant(app, "Atrasado");
         BusinessRuleException closed = assertThrows(BusinessRuleException.class,
                 () -> app.registrationUseCase.registerForEvent(late.getId(), q.getId(), Set.of()));

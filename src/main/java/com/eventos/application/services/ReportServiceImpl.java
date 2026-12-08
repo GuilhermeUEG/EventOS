@@ -56,9 +56,17 @@ public class ReportServiceImpl implements ReportUseCase {
     }
 
     @Override
-    public EnrolledReportDto getEnrolledReport(Long eventId) {
+    public EnrolledReportDto getEnrolledReport(Long eventId, Long activityId) {
         Event event = findEvent(eventId);
-        List<Registration> regs = registrationRepository.findByEventId(eventId);
+        List<Activity> activities = activityRepository.findByEventId(eventId);
+        Activity filter = activityId == null ? null : activities.stream()
+                .filter(a -> a.getId().equals(activityId)).findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("A atividade não pertence a este evento."));
+        List<Registration> all = registrationRepository.findByEventId(eventId);
+        // Numa atividade entram os confirmados com acesso a ela e os cancelados que a tinham escolhido.
+        List<Registration> regs = filter == null ? all : all.stream()
+                .filter(r -> r.isConfirmed() ? event.admits(r, filter) : r.getSelectedActivityIds().contains(activityId))
+                .toList();
         Map<Long, User> users = usersOf(regs);
         List<EnrolledReportDto.EnrolledParticipantDto> participants = new ArrayList<>();
         int confirmed = 0;
@@ -73,8 +81,18 @@ public class ReportServiceImpl implements ReportUseCase {
                     r.getStatus().getDescription(), r.getRegistrationDate(),
                     r.getSelectedActivityIds().size()));
         }
+        List<EnrolledReportDto.ActivityTotalDto> totals = (filter == null ? activities : List.of(filter)).stream()
+                .map(a -> new EnrolledReportDto.ActivityTotalDto(a.getId(), a.getTitle(),
+                        (int) all.stream().filter(r -> users.containsKey(r.getUserId()) && event.admits(r, a)).count(),
+                        capacityOf(a)))
+                .toList();
         return new EnrolledReportDto(event.getId(), event.getTitle(), confirmed, cancelled,
-                event.getMaxCapacity(), participants);
+                event.getMaxCapacity(), participants,
+                activityId, filter == null ? null : filter.getTitle(), filter == null ? null : capacityOf(filter), totals);
+    }
+
+    private static Integer capacityOf(Activity activity) {
+        return activity.isRequiresRegistration() ? activity.getMaxCapacity() : null;
     }
 
     @Override
@@ -123,16 +141,21 @@ public class ReportServiceImpl implements ReportUseCase {
     }
 
     @Override
-    public byte[] exportEnrolledCsv(Long eventId) {
-        EnrolledReportDto report = getEnrolledReport(eventId);
-        StringBuilder sb = new StringBuilder("ID_PARTICIPANTE,NOME,EMAIL,STATUS_INSCRICAO,DATA_INSCRICAO,QTD_ATIVIDADES_ESCOLHIDAS\n");
+    public byte[] exportEnrolledCsv(Long eventId, Long activityId) {
+        EnrolledReportDto report = getEnrolledReport(eventId, activityId);
+        StringBuilder sb = new StringBuilder("ID_PARTICIPANTE,NOME,EMAIL,STATUS_INSCRICAO,DATA_INSCRICAO,QTD_ATIVIDADES_ESCOLHIDAS");
+        sb.append(activityId == null ? "\n" : ",ID_ATIVIDADE,ATIVIDADE\n");
         for (EnrolledReportDto.EnrolledParticipantDto p : report.getParticipants()) {
             sb.append(p.getUserId()).append(',')
                     .append(csv(p.getName())).append(',')
                     .append(csv(p.getEmail())).append(',')
                     .append(csv(p.getStatus())).append(',')
                     .append(csv(p.getRegistrationDate().format(DATE_TIME))).append(',')
-                    .append(p.getSelectedActivitiesCount()).append('\n');
+                    .append(p.getSelectedActivitiesCount());
+            if (activityId != null) {
+                sb.append(',').append(activityId).append(',').append(csv(report.getActivityTitle()));
+            }
+            sb.append('\n');
         }
         return withBom(sb);
     }
@@ -157,8 +180,8 @@ public class ReportServiceImpl implements ReportUseCase {
     }
 
     @Override
-    public byte[] exportEnrolledPdf(Long eventId) {
-        return pdfGeneratorPort.generateEnrolledReportPdf(getEnrolledReport(eventId));
+    public byte[] exportEnrolledPdf(Long eventId, Long activityId) {
+        return pdfGeneratorPort.generateEnrolledReportPdf(getEnrolledReport(eventId, activityId));
     }
 
     @Override

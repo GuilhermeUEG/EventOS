@@ -239,7 +239,7 @@ class AttendanceRulesTest {
     @DisplayName("o horário do registro segue o fuso do evento (RN-20)")
     void timestampUsesEventTimeZone() {
         app.eventUseCase.updateEvent(event.getId(), new com.eventos.application.commands.EventUpdate(
-                null, null, null, null, null, null, null, "Pacific/Auckland"));
+                null, null, null, null, null, null, null, "Pacific/Auckland", null, null));
         AttendanceResult result = app.attendanceUseCase.recordQrAttendance(token(single), enrolled.getId());
         LocalDateTime inEventZone = LocalDateTime.now(ZoneId.of("Pacific/Auckland"));
         assertTrue(Duration.between(result.record().getTimestamp(), inEventZone).abs().toMinutes() < 2);
@@ -253,7 +253,7 @@ class AttendanceRulesTest {
         Activity workshop = Fixtures.addActivity(app, open, "Oficina", "Sala 2", 11, 1, 5, new SingleCheckInPolicy(), true);
         Fixtures.publish(app, open);
         app.eventUseCase.updateEvent(open.getId(), new com.eventos.application.commands.EventUpdate(
-                null, null, null, null, false, false, null, null));
+                null, null, null, null, false, false, null, null, null, null));
         FeedbackSurvey survey = app.surveyUseCase.createSurvey(new FeedbackSurvey(null, talk.getId(), "Pesquisa",
                 List.of(new SurveyQuestion(null, "Nota?", QuestionType.RATING_SCALE, List.of(), true)), true));
         User guest = Fixtures.participant(app, "Ingresso único");

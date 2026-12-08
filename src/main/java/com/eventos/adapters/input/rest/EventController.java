@@ -9,7 +9,9 @@ import com.eventos.domain.model.ActivityFilter;
 import com.eventos.domain.model.ActivityLocation;
 import com.eventos.domain.model.ActivityType;
 import com.eventos.domain.model.Event;
+import com.eventos.domain.model.EventModality;
 import com.eventos.domain.model.EventStatus;
+import com.eventos.domain.model.EventVenue;
 import com.eventos.domain.model.Period;
 import com.eventos.domain.model.Speaker;
 import com.eventos.domain.model.UserRole;
@@ -24,6 +26,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Eventos, programação e atividades (RF-04 a RF-09, RF-10, RF-11). A visibilidade pública depende
@@ -63,14 +66,25 @@ class EventController {
         AuthenticatedSession session = support.authorization().findSession(ctx).orElse(null);
         boolean staff = session != null && session.hasAnyRole(UserRole.ADMIN, UserRole.ORGANIZER);
 
-        List<Event> events = eventUseCase.filterEvents(ctx.queryParam("search"), ctx.queryParam("track"), type, status, staff);
+        boolean mine = session != null && "true".equalsIgnoreCase(ctx.queryParam("mine"));
+        // "Meus eventos" do participante são os em que se inscreveu, inclusive os já encerrados.
+        boolean attending = mine && !staff;
+
+        List<Event> events = eventUseCase.filterEvents(
+                ctx.queryParam("search"), ctx.queryParam("track"), type, status, staff || attending);
+        if (attending) {
+            Set<Long> registered = support.registeredEventIds(session.userId());
+            events = events.stream()
+                    .filter(e -> registered.contains(e.getId()) && e.getStatus() != EventStatus.DRAFT)
+                    .toList();
+        }
         if (session != null && session.role() == UserRole.ORGANIZER) {
             // Rascunhos e eventos encerrados de outros organizadores não são exibidos.
             events = events.stream()
                     .filter(e -> e.isPubliclyVisible() || session.userId().equals(e.getOrganizerId()))
                     .toList();
         }
-        if (staff && "true".equalsIgnoreCase(ctx.queryParam("mine"))) {
+        if (staff && mine) {
             events = events.stream().filter(e -> session.userId().equals(e.getOrganizerId())).toList();
         }
         // Paginação opcional: o total vai no cabeçalho para a tela dizer "mostrando X de N".
@@ -114,6 +128,8 @@ class EventController {
                 body.registrationDeadline() != null && !body.registrationDeadline().isBlank()
                         ? support.parseDateTime(body.registrationDeadline()) : start,
                 body.timeZone() != null && !body.timeZone().isBlank() ? body.timeZone() : Event.DEFAULT_TIME_ZONE);
+        event.configureVenue(new EventVenue(
+                support.parseEnum(EventModality.class, body.modality(), "modality"), body.place()));
         ctx.status(HttpStatus.CREATED).json(ApiMapper.event(eventUseCase.createEvent(event)));
     }
 
@@ -133,7 +149,8 @@ class EventController {
                 body.activitySelectionEnabled(), body.activitySelectionRequired(),
                 body.registrationDeadline() != null && !body.registrationDeadline().isBlank()
                         ? support.parseDateTime(body.registrationDeadline()) : null,
-                body.timeZone() != null && !body.timeZone().isBlank() ? body.timeZone() : null);
+                body.timeZone() != null && !body.timeZone().isBlank() ? body.timeZone() : null,
+                support.parseEnum(EventModality.class, body.modality(), "modality"), body.place());
         ctx.json(ApiMapper.event(eventUseCase.updateEvent(id, update)));
     }
 
