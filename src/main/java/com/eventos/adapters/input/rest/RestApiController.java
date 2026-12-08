@@ -36,6 +36,7 @@ public class RestApiController {
 
         new AuthController(authUseCase, sessionStore, support).register(app);
         new EventController(eventUseCase, support).register(app);
+        new ActivityController(eventUseCase, support).register(app);
         new HomeController(eventUseCase).register(app);
         new RegistrationController(registrationUseCase, eventUseCase, support).register(app);
         new AttendanceController(attendanceUseCase, eventUseCase, support).register(app);

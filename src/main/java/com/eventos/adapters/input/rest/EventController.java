@@ -4,18 +4,13 @@ import com.eventos.application.auth.AuthenticatedSession;
 import com.eventos.application.commands.EventUpdate;
 import com.eventos.application.ports.input.EventUseCase;
 import com.eventos.domain.exceptions.ValidationException;
-import com.eventos.domain.model.Activity;
-import com.eventos.domain.model.ActivityFilter;
-import com.eventos.domain.model.ActivityLocation;
 import com.eventos.domain.model.ActivityType;
 import com.eventos.domain.model.Event;
 import com.eventos.domain.model.EventModality;
 import com.eventos.domain.model.EventStatus;
 import com.eventos.domain.model.EventVenue;
 import com.eventos.domain.model.Period;
-import com.eventos.domain.model.Speaker;
 import com.eventos.domain.model.UserRole;
-import com.eventos.domain.policies.AttendancePolicyFactory;
 import com.eventos.domain.policies.CertificateEligibilityPolicy;
 import com.eventos.domain.policies.CertificatePolicyFactory;
 import com.eventos.domain.policies.CertificatePolicySpec;
@@ -29,7 +24,7 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Eventos, programação e atividades (RF-04 a RF-09, RF-10, RF-11). A visibilidade pública depende
+ * Eventos: consulta, ciclo de vida e regra de certificado (RF-04, RF-10, RF-11). A visibilidade pública depende
  * do estado do evento (RN-04) e a alteração é restrita ao organizador responsável ou ao administrador (RN-18).
  */
 class EventController {
@@ -53,11 +48,6 @@ class EventController {
         app.post("/api/events/{id}/publish", this::publishEvent);
         app.post("/api/events/{id}/cancel", this::cancelEvent);
         app.post("/api/events/{id}/finish", this::finishEvent);
-        app.get("/api/events/{id}/activities", this::listActivities);
-        app.post("/api/events/{id}/activities", this::addActivity);
-        app.get("/api/activities/{id}", this::getActivity);
-        app.put("/api/activities/{id}", this::updateActivity);
-        app.delete("/api/activities/{id}", this::removeActivity);
     }
 
     private void listEvents(Context ctx) {
@@ -177,78 +167,6 @@ class EventController {
         Long id = support.pathId(ctx, "id");
         support.requireEventManager(ctx, id);
         ctx.json(ApiMapper.event(eventUseCase.finishEvent(id)));
-    }
-
-    /** Programação do evento com filtros combináveis: date, from, to, track, type, room e search (RF-09). */
-    private void listActivities(Context ctx) {
-        Long eventId = support.pathId(ctx, "id");
-        support.requireVisibleOrManager(ctx, eventUseCase.getEvent(eventId));
-        ActivityFilter filter = new ActivityFilter(
-                support.parseDate(ctx.queryParam("date")),
-                support.parseTime(ctx.queryParam("from")),
-                support.parseTime(ctx.queryParam("to")),
-                ctx.queryParam("track"),
-                support.parseEnum(ActivityType.class, ctx.queryParam("type"), "type"),
-                ctx.queryParam("room"),
-                ctx.queryParam("search"));
-        ctx.json(ApiMapper.activities(eventUseCase.searchActivities(eventId, filter)));
-    }
-
-    private void addActivity(Context ctx) {
-        Long eventId = support.pathId(ctx, "id");
-        support.requireEventManager(ctx, eventId);
-        ApiRequests.CreateActivity body = support.body(ctx, ApiRequests.CreateActivity.class);
-
-        int capacity = body.capacity() != null ? body.capacity() : 50;
-        List<Speaker> speakers = body.speakers() != null ? toSpeakers(body.speakers()) : List.of();
-        ActivityType type = support.parseEnum(ActivityType.class, body.type(), "type");
-        Activity activity = new Activity(null, eventId, body.title(), body.description(),
-                new Period(support.parseDateTime(body.start()), support.parseDateTime(body.end())),
-                new ActivityLocation(body.room(), body.track(), capacity),
-                type != null ? type : ActivityType.LECTURE, capacity, 0, speakers,
-                AttendancePolicyFactory.create(body.attendancePolicy()),
-                body.requiresRegistration() == null || body.requiresRegistration());
-        ctx.status(HttpStatus.CREATED).json(ApiMapper.activity(eventUseCase.addActivityToEvent(eventId, activity)));
-    }
-
-    /** Campos ausentes no corpo mantêm o valor atual. */
-    private void updateActivity(Context ctx) {
-        Activity current = eventUseCase.getActivity(support.pathId(ctx, "id"));
-        support.requireEventManager(ctx, current.getEventId());
-        ApiRequests.CreateActivity body = support.body(ctx, ApiRequests.CreateActivity.class);
-
-        ActivityType type = support.parseEnum(ActivityType.class, body.type(), "type");
-        int capacity = body.capacity() != null ? body.capacity() : current.getMaxCapacity();
-        Activity revised = new Activity(current.getId(), current.getEventId(),
-                body.title() != null ? body.title() : current.getTitle(),
-                body.description() != null ? body.description() : current.getDescription(),
-                new Period(body.start() != null ? support.parseDateTime(body.start()) : current.getPeriod().getStart(),
-                        body.end() != null ? support.parseDateTime(body.end()) : current.getPeriod().getEnd()),
-                new ActivityLocation(body.room() != null ? body.room() : current.getLocation().getRoom(),
-                        body.track() != null ? body.track() : current.getLocation().getSpaceOrTrack(), capacity),
-                type != null ? type : current.getType(), capacity, current.getCurrentEnrollments(),
-                body.speakers() != null ? toSpeakers(body.speakers()) : current.getSpeakers(),
-                body.attendancePolicy() != null && !body.attendancePolicy().isBlank()
-                        ? AttendancePolicyFactory.create(body.attendancePolicy()) : current.getAttendancePolicy(),
-                body.requiresRegistration() != null ? body.requiresRegistration() : current.isRequiresRegistration());
-        ctx.json(ApiMapper.activity(eventUseCase.updateActivity(current.getId(), revised)));
-    }
-
-    private void removeActivity(Context ctx) {
-        Activity current = eventUseCase.getActivity(support.pathId(ctx, "id"));
-        support.requireEventManager(ctx, current.getEventId());
-        eventUseCase.removeActivity(current.getId());
-        ctx.status(HttpStatus.NO_CONTENT);
-    }
-
-    private static List<Speaker> toSpeakers(List<ApiRequests.Speaker> requested) {
-        return requested.stream().map(s -> new Speaker(null, s.name(), s.role(), s.bio(), s.photoUrl())).toList();
-    }
-
-    private void getActivity(Context ctx) {
-        Activity activity = eventUseCase.getActivity(support.pathId(ctx, "id"));
-        support.requireVisibleOrManager(ctx, eventUseCase.getEvent(activity.getEventId()));
-        ctx.json(ApiMapper.activity(activity));
     }
 
     private CertificateEligibilityPolicy toPolicy(ApiRequests.CertificatePolicy request) {
