@@ -18,7 +18,7 @@ flowchart LR
         OUT["Portas de saída<br/>*Repository · SecurityPort · SessionStore<br/>PdfGeneratorPort · QrCodeGeneratorPort · EmailSenderPort"]
     end
     subgraph Dom["Domínio"]
-        MODEL["Event · Activity · Registration · User<br/>FeedbackSurvey · AttendanceRecord · Certificate<br/>Email · Period · ActivityLocation · Speaker"]
+        MODEL["Event · Activity · Registration · User<br/>FeedbackSurvey · AttendanceRecord · Certificate<br/>Email · Period · ActivityLocation · EventVenue · Speaker"]
         POL["Políticas (Strategy)<br/>AttendancePolicy · CertificateEligibilityPolicy"]
         DSV["Serviço de domínio<br/>ConflictValidator"]
     end
@@ -106,8 +106,8 @@ assinado pelo `Pbkdf2SecurityAdapter`) → participante autenticado envia o cont
 | Tema | Como |
 |---|---|
 | Senhas | PBKDF2-HMAC-SHA256, 120 000 iterações, sal aleatório de 16 bytes; hashes SHA-256 antigos são aceitos uma vez e migrados no login |
-| Sessão | Token opaco de 256 bits, 8 horas, guardado no servidor (revogável por logout) |
-| Autorização | Sempre no servidor: 401 sem sessão, 403 sem permissão; organizador só gerencia os próprios eventos |
+| Sessão | Token opaco de 256 bits, 8 horas, guardado no servidor (revogado no logout e na troca de perfil) |
+| Autorização | Sempre no servidor: 401 sem sessão, 403 sem permissão; organizador só gerencia os próprios eventos e só vê dados de participantes neles; dados de conta são do titular ou do administrador |
 | Cadastro público | Sempre cria `PARTICIPANT`; organizadores são criados por administradores |
 | QR Code | HMAC-SHA256, validade de 15 minutos, sem dado pessoal; segredo vem de `EVENTOS_QR_SECRET` (ou aleatório por execução) |
 | Entrada | Validada no domínio; JSON inválido, enum desconhecido e datas ruins viram 400 com mensagem clara |

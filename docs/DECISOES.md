@@ -62,7 +62,7 @@ Padrões só aparecem onde há variação ou fronteira real; não há classe cri
 
 ### D-08 — Testes, refatorações e dados de demonstração
 
-- **Estratégia:** 169 testes JUnit 5 (23 classes), sem depender de interface:
+- **Estratégia:** 185 testes JUnit 5 (26 classes), sem depender de interface:
   - **domínio** (sem I/O): regras de `Event`, `Activity`, `Registration`, políticas, questionários, filtros;
   - **casos de uso** com banco H2 real em memória: cenários CA-01 a CA-08, inscrições, frequência, relatórios, certificados;
   - **adaptadores**: JDBC (inclusive concorrência), migrador, segurança e QR (decodificando a imagem gerada);
@@ -79,6 +79,12 @@ Padrões só aparecem onde há variação ou fronteira real; não há classe cri
 - **Alternativa descartada:** chamar o SMTP direto no serviço, ou responder erro 500 quando o e-mail falha. Acoplaria a aplicação à biblioteca e quebraria o fluxo principal por uma falha periférica.
 - **Efeito:** os testes de serviço usam um adaptador falso; o adaptador real é testado contra um servidor SMTP em socket que confere destinatário, assunto e o anexo PDF byte a byte; as credenciais vêm só de variáveis de ambiente e nunca aparecem em mensagens de erro.
 
+### D-10 — Alterar a programação sem reescrever o histórico
+
+- **Decisão:** atividades podem ser editadas e removidas enquanto o evento não está encerrado nem cancelado, com travas: a regra de frequência e o controle de vagas não mudam; a capacidade não fica abaixo das vagas ocupadas; o horário não muda se já houver presença registrada nem se criar conflito na agenda de um inscrito; não se remove atividade escolhida por alguém, com presença registrada, obrigatória no certificado ou a única de um evento publicado. As regras do conjunto ficam em `Event.replaceActivity/removeActivity`; as que dependem de inscrições e presenças, em `EventServiceImpl`.
+- **Alternativa descartada:** permitir qualquer alteração e recalcular depois, ou proibir toda edição. A primeira mudaria em silêncio a situação de quem já participou (RN-17); a segunda obrigaria a cancelar o evento para corrigir um erro de digitação.
+- **Efeito:** o organizador corrige a programação pelo site ou pelo desktop (`PUT`/`DELETE /activities/{id}`), e cada recusa explica o motivo (`ActivityMaintenanceTest`).
+
 ## Refatorações relevantes do modelo (ROO-12)
 
 Cada uma com o problema do código anterior e o efeito observável.
@@ -91,9 +97,40 @@ Cada uma com o problema do código anterior e o efeito observável.
 | R-4 | `isEligible(int, int, double, double)` ignorava `totalRequiredActivities`; a "política de obrigatórias" só contava atividades; controller, repositório e cliente desktop usavam `instanceof` para ler a política | Passar mais parâmetros soltos | `ParticipationSummary` (valor) + `CertificatePolicySpec`/`CertificatePolicyFactory`; nova `RequiredActivitiesPolicy` real. Fim dos `instanceof` fora do domínio |
 | R-5 | Setters públicos permitiam trocar a política de frequência de uma atividade em andamento, mudando **silenciosamente** presenças já consolidadas (RN-17); `setEventId` era público | Documentar "não faça isso" | Política da atividade imutável; política de certificado congela ao encerrar o evento; `assignToEvent` visível só ao agregado (`ActivityAndRegistrationTest`, `ReportAndCertificateTest`) |
 | R-6 | Não havia como corrigir uma presença lançada por engano (RN-12) | Permitir apagar/editar o registro | Registros imutáveis; correção é um registro `REVOCATION` com autor, hora e motivo. A situação ignora o que veio antes da última revogação (`AttendanceRecord.effective`) |
-| R-7 | `RestApiController` com 667 linhas, `Map<String,Object>` e *casts* (tipo errado virava erro 500) e entidades de domínio serializadas direto | Dividir só o arquivo | 16 classes pequenas, a maior com 210 linhas (6 controllers por área, `ApiSupport`, `ApiMapper`, mapeador de erros), DTOs de entrada e saída como `record`, erros mapeados para 400/403/404/409 |
+| R-7 | `RestApiController` com 667 linhas, `Map<String,Object>` e *casts* (tipo errado virava erro 500) e entidades de domínio serializadas direto | Dividir só o arquivo | 17 classes pequenas, a maior com menos de 180 linhas (7 controllers por área, `ApiSupport`, `ApiMapper`, mapeador de erros), DTOs de entrada e saída como `record`, erros mapeados para 400/403/404/409 |
 | R-8 | Contador de vagas lido, alterado em memória e regravado (`updateEnrollments`): duas inscrições simultâneas podiam passar da capacidade | Só `synchronized` | `UPDATE … WHERE current_enrollments < capacity` (atômico) + serviços serializados + desfazer reservas se uma falhar (`reserveSlotNeverExceedsCapacity`, `concurrentRegistrationsNeverOversell`) |
 | R-9 | `UPDATE` de atividade com parâmetros fora de posição (nunca exercitado) | — | Reescrito com preenchimento compartilhado com o `INSERT`; teste de regressão `activityUpdate` |
+
+### Correções feitas depois das entregas semanais S1 a S7
+
+Uma revisão do sistema pronto contra a especificação encontrou as falhas abaixo. As entregas semanais permanecem como
+foram feitas; o que mudou depois fica registrado aqui.
+
+| # | Antes (problema) | Alternativa | Depois (efeito) |
+|---|---|---|---|
+| R-10 | "O próprio ou equipe": **qualquer** organizador podia renomear contas (inclusive a do administrador) e agir sobre agenda e certificado de participantes de eventos alheios | Esconder os botões nas telas | Conta: o titular ou o administrador. Dados num evento: o titular, o responsável **por aquele evento** ou o administrador (`AccessControlTest`) |
+| R-11 | A sessão guardava o perfil do login: quem era rebaixado mantinha os poderes por até 8 horas | Consultar o banco a cada requisição | Mudar o perfil encerra as sessões do usuário (`SessionStore.revokeAllFor`) |
+| R-12 | Atividade não podia ser corrigida; a gravação dela e dos palestrantes não era uma transação, e o `UPDATE` regravava a contagem de vagas | Editar direto no repositório | Regras no agregado (D-10), uma transação, vagas atualizadas só por reserva e liberação |
+| R-13 | Texto longo estourava a coluna (erro 500, atividade gravada pela metade); política de frequência desconhecida virava check-in único sem aviso | Aumentar as colunas | Limites no domínio e recusa explicada, com 400 |
+| R-14 | O site decidia o acesso pelas atividades **escolhidas**: em evento sem escolha a agenda ficava vazia, sem presença nem avaliação; o inscrito perdia o evento ao ser encerrado | Repetir a regra no JavaScript | O servidor informa `accessibleActivityIds`, calculado por `Event.admits`; inscritos continuam consultando eventos encerrados (`ParticipantViewAndReportApiTest`) |
+| R-15 | Com a edição, o `EventController` passou a cuidar de eventos e de atividades | Manter um só controller | `ActivityController` fica com a programação; nenhuma rota mudou |
+
+Na mesma revisão entraram: local e modalidade do evento (RF-04), o tipo "apresentação de produto" (RF-05), agrupamento
+da programação no site (RF-06) e relatório de inscritos por atividade (RF-29).
+
+### Nomes citados nas entregas semanais e onde estão hoje
+
+| Citado nas entregas S1 a S7 | Na versão atual |
+|---|---|
+| `Participant` | `User` com perfil de participante e `Registration` (unificação dos dois modelos de domínio) |
+| `EventPersistenceAdapter` | `JdbcEventRepository`, `JdbcActivityRepository` e os demais repositórios JDBC |
+| `EventRestController` | `RestApiController` (composição) e um controller por área |
+| `AuthenticationServiceImpl` | `AuthServiceImpl` |
+| `SwingDesktopApp` | `DesktopLauncher`, `MainWindow` e um painel por área |
+| `EventApiClient` | `EventOsApiClient` |
+| `MandatoryActivitiesPolicy` | `MinimumActivitiesPolicy` (quantidade mínima) e `RequiredActivitiesPolicy` (atividades específicas) |
+| `HexagonalUseCaseIntegrationTest` | `application/EndToEndScenarioTest` |
+| `ActivityTest` | `domain/ActivityAndRegistrationTest` |
 
 Refatorações anteriores, já registradas: unificação do domínio (dois modelos concorrentes), autorização no servidor em vez de perfis simulados no navegador, e troca de SHA-256 com sal fixo por PBKDF2 com sal aleatório.
 
@@ -108,11 +145,11 @@ Refatorações anteriores, já registradas: unificação do domínio (dois model
 | ROO-05 Polimorfismo | Frequência, certificado e tipos de pergunta resolvidos por polimorfismo, sem `if` por tipo | `AttendancePolicyTest`, `CertificatePolicyTest`, `SurveyDomainTest` |
 | ROO-06 Herança | Usada só onde há relação substituível (políticas implementam interfaces; exceções herdam de `DomainException`). Atividades **não** têm subclasses por tipo | D-06 |
 | ROO-07 Interfaces | Portas de entrada e de saída pequenas e orientadas ao cliente; `AttendancePolicy`, `CertificateEligibilityPolicy` | `UserManagementTest` roda os casos de uso sobre um repositório em memória |
-| ROO-08 SOLID | Coesão (um controller por área da API, nenhum com mais de 210 linhas), inversão de dependência (portas), aberto/fechado (políticas novas sem mexer em serviços); refatorações R-1 a R-4 | `ArchitectureRulesTest` e a tabela de refatorações |
+| ROO-08 SOLID | Coesão (um controller por área da API, nenhum com mais de 180 linhas), inversão de dependência (portas), aberto/fechado (políticas novas sem mexer em serviços); refatorações R-1 a R-4 | `ArchitectureRulesTest` e a tabela de refatorações |
 | ROO-09 Arquitetura hexagonal | Camadas e dependências conforme `ARQUITETURA.md`, verificadas por teste | `ArchitectureRulesTest` (6 regras) |
 | ROO-10 Padrões de projeto | Strategy, Factory, Ports and Adapters, Domain Service, Value Object, Aggregate Root — com efeito descrito em D-07 | testes das estratégias e das fábricas |
 | ROO-11 Erros do domínio | Hierarquia `DomainException` com mensagens para o usuário; estados inválidos recusados no construtor | `ApiSecurityTest.errorMapping` |
-| ROO-12 Testes e refatoração | 169 testes sem depender de interface; 9 refatorações registradas com antes/depois | `./gradlew test` |
+| ROO-12 Testes e refatoração | 185 testes sem depender de interface; 15 refatorações registradas com antes/depois | `./gradlew test` |
 
 ## Simplificações declaradas (seção 10.1)
 
@@ -122,7 +159,7 @@ Nenhuma elimina regra central, persistência, integração ou autorização.
 |---|---|
 | Leitura do QR Code | O participante cola o conteúdo do QR; não há leitura por câmera |
 | Sessões | Em memória: reiniciar o servidor encerra as sessões |
-| Tipos de atividade | Conjunto fixo (palestra, oficina, apresentação oral, pôster, mesa, outro), com "outro" para os demais casos |
+| Tipos de atividade | Conjunto fixo (palestra, oficina, apresentação oral, pôster, mesa, apresentação de produto, outro), com "outro" para os demais casos |
 | Cancelamento de inscrição | O prazo configurável é o mesmo da inscrição |
 | Fuso horário | Datas são horários locais do fuso do evento; "agora" é calculado nesse fuso |
 | Extensões desejáveis/opcionais | Certificado em PDF (RF-32/33), envio por e-mail (RF-34) e declaração de palestrante (RF-35) implementados; lista de espera e mural social **não** implementados |
