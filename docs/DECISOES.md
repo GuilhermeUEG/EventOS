@@ -3,7 +3,7 @@
 Registro curto exigido pela especificação (seção 11.1, itens 4 e 8; seção 6.1): para cada decisão, o motivo, **uma alternativa
 considerada e descartada** e o efeito em modelagem, integração, testes e execução.
 
-## Decisões D-01 a D-08
+## Decisões D-01 a D-10
 
 ### D-01 — Interface desktop: Java Swing como cliente HTTP
 

@@ -14,9 +14,9 @@ usam a **mesma API REST** e o **mesmo banco**.
 |---|---|
 | [docs/ARQUITETURA.md](docs/ARQUITETURA.md) | Diagrama hexagonal, pacotes, onde ficam as regras, segurança, banco |
 | [docs/MODELO_DOMINIO.md](docs/MODELO_DOMINIO.md) | Glossário, diagrama de classes, mapa de responsabilidades, invariantes |
-| [docs/DECISOES.md](docs/DECISOES.md) | Decisões D-01 a D-08 (com alternativas), 9 refatorações antes/depois, rastreabilidade ROO-01 a ROO-12, simplificações |
+| [docs/DECISOES.md](docs/DECISOES.md) | Decisões D-01 a D-10 (com alternativas), 15 refatorações antes/depois, rastreabilidade ROO-01 a ROO-12, simplificações |
 | [docs/API.md](docs/API.md) | Todos os endpoints, perfis, corpos e códigos de erro |
-| [DocumentacaoAux.md](DocumentacaoAux.md) | Escolhas de ferramentas (Gradle, remoção do Spring Boot, JDK) |
+| [DocumentacaoAux.md](DocumentacaoAux.md) | Escolhas de ferramentas (Gradle, por que não há Spring Boot, JDK) |
 
 ## 1. Como executar
 
